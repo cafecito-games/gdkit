@@ -33,6 +33,7 @@ Usage:
   gdkit license write [flags] [project-root]
   gdkit license init  [flags] [project-root]
   gdkit scene check  [flags] [project-root]
+  gdkit scene write  [flags] [project-root]
   gdkit assets check [flags] [project-root]
   gdkit assets init  [flags] [project-root]
   gdkit uid check    [flags] [project-root]
@@ -55,7 +56,8 @@ Commands:
   license check  report GDScript files with missing or stale license headers
   license write  add or update managed license headers in GDScript files
   license init   write the default .gdkit/license.json configuration
-  scene check    report missing editable markers in text scenes
+  scene check    report missing editable markers in text scenes (--diff to preview)
+  scene write    append missing editable markers (--include-mounted for linked scenes)
   assets check   report files no longer reachable from the project's roots
   assets init    write the default .gdkit/assets.json configuration
   uid check      report uid:// identities that are missing or unusable, and
