@@ -23,6 +23,7 @@ scope.
 | [`gdkit license`](#license-headers) | Adds and updates project-owned license headers in GDScript files |
 | [`gdkit uid`](#uid-identities) | Creates the `uid://` sidecars Godot would have created, and finds and repairs broken `uid://` references |
 | [`gdkit gen`](#code-generation) | Generates `_to_string`, `equals`, and `deep_equals` into the classes that opt in |
+| [`gdkit scene`](#scene-export-checks) | Finds missing editable markers before scene export |
 | [`gdkit assets`](#unused-assets) | Reports the files nothing in the project still reaches |
 
 The analyzer uses [`gdparser`](https://github.com/cafecito-games/gdparser) and
@@ -43,6 +44,7 @@ gdkit format check .    # canonical formatting; writes nothing
 gdkit license check .   # missing or stale managed license headers
 gdkit uid check .       # missing, unusable, and unresolvable uid:// identities
 gdkit gen check .       # generated methods that are missing or out of date
+gdkit scene check .     # missing editable markers in text scenes
 gdkit assets check .    # files nothing in the project still reaches
 ```
 
@@ -86,6 +88,7 @@ SHA-256 manifest.
 - [License headers](#license-headers) — `gdkit license`
 - [UID identities](#uid-identities) — `gdkit uid`
 - [Code generation](#code-generation) — `gdkit gen`
+- [Scene export checks](#scene-export-checks) — `gdkit scene`
 - [Unused assets](#unused-assets) — `gdkit assets`
 - [Config file queries](#config-file-queries) — `gdkit cfg`
 
@@ -1408,6 +1411,48 @@ in your project's style — `gen write` introduces no new `format check` finding
 It does not reformat the rest of the file: every byte outside the region is left
 exactly as it was.
 
+## Scene export checks
+
+`gdkit scene check` reports nodes and overrides that Godot can silently
+drop when converting text scenes to binary on export. It checks every
+selected `.tscn` regardless of export settings and never edits files.
+
+```sh
+gdkit scene check .
+gdkit scene check --format json /path/to/project
+```
+
+Suppose a host instances `Menu`, which contains an instance named `Inner`
+with a child named `Body`. A button added directly to `Menu` needs no
+marker. Adding it under `Menu/Inner` requires marking `Menu` editable.
+Adding it under `Menu/Inner/Body` requires both lines in the host scene:
+
+```ini
+[editable path="Menu"]
+[editable path="Menu/Inner"]
+```
+
+An override on `Body` needs the same two markers. An inherited scene
+shares its base's root, so inheriting from the menu scene and adding a
+child under `Inner/Body` needs only `[editable path="Inner"]`.
+
+- `scene.missing-editable` identifies each missing marker at the affected
+  node declaration, from the outermost instance inward.
+- `scene.incomplete` means the check could not establish the structure,
+  for example because of a missing or cyclic dependency, an unreadable
+  scene document, a binary instance or an instance placeholder.
+
+Use the root `.gdkitignore` to exclude hosts from reporting. Ignored
+scenes still supply dependencies. The check follows Godot 4 text
+`ExtResource` instances using their project or relative paths, or a
+unique text scene header UID when the path is absent. It does not
+validate every Godot property or simulate runtime changes.
+
+JSON contains `checked` and `diagnostics`. Each finding has a project-relative
+`path`, one-based `line`, `rule`, node `symbol`, `target` and `message`.
+The command exits 0 when clean, 1 for either finding and 2 for usage,
+project load or output errors.
+
 ## Unused assets
 
 `gdkit assets` answers one question: is anything still using this file?
@@ -1656,7 +1701,7 @@ envelope on stderr when `--format json` is active).
 ## Ignoring files with .gdkitignore
 
 A file named `.gdkitignore` at the project root lists paths that `gdkit lint`,
-`gdkit format`, `gdkit license`, `gdkit uid`, `gdkit gen`, and `gdkit assets`
+`gdkit format`, `gdkit license`, `gdkit uid`, `gdkit gen`, `gdkit scene`, and `gdkit assets`
 skip, so third-party and generated code is named once for every tool:
 
 ```gitignore
