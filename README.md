@@ -1442,8 +1442,12 @@ child under `Inner/Body` needs only `[editable path="Inner"]`.
   for example because of a missing or cyclic dependency, an unreadable
   scene document, a binary instance or an instance placeholder.
 
-Use the root `.gdkitignore` to exclude hosts from reporting. Ignored
-scenes still supply dependencies. The check follows Godot 4 text
+The check follows directory symlinks by default. It counts and reports
+mounted scenes at their project paths, such as `shared/host.tscn`. To
+exclude that directory from reporting, add `shared/` to the project's
+root `.gdkitignore`. Ignored scenes still supply dependencies.
+
+The check follows Godot 4 text
 `ExtResource` instances using their project or relative paths, or a
 unique text scene header UID when the path is absent. It does not
 validate every Godot property or simulate runtime changes.
