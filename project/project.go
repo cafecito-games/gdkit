@@ -103,6 +103,9 @@ type Config struct {
 
 	// Scenes retains parsed .tscn files for cross-scene checks.
 	Scenes bool
+	// SceneEdits also retains the original bytes and file identity for scene
+	// repair. Set together with Scenes.
+	SceneEdits bool
 	// FollowDirectorySymlinks enters a directory symlink found under a source
 	// root and indexes what it names under the link's own project-logical
 	// path. It is read-only discovery and its zero value is the behavior every
@@ -121,11 +124,10 @@ type Config struct {
 	//
 	// Following every symlink unconditionally would not be safe, so this is an
 	// explicit capability and the only authority for it. There is no
-	// environment variable, no global switch, and no suffix heuristic. Only a
-	// read-only caller sets it: a semantic lint run needs the mounted
-	// dependency in its universe, while format, generate, licenseheader, and uid
-	// stay on the zero value so no write can reach an external checkout through
-	// a mount.
+	// environment variable, no global switch, and no suffix heuristic. Semantic
+	// lint and assets need mounted dependencies. Scene checks also report
+	// mounted hosts. Scene repairs require separate explicit permission
+	// to edit them. Other writers keep this capability off.
 	//
 	// It belongs here rather than on Selection because it governs what the
 	// universe walk enters, and Selection narrows actions without narrowing
@@ -261,6 +263,14 @@ type Resource struct {
 	Kind ResourceKind
 }
 
+// SceneFile retains the input to a potential scene rewrite. Mounted is true
+// if reaching this file required following a directory symlink.
+type SceneFile struct {
+	Source  []byte
+	Info    fs.FileInfo
+	Mounted bool
+}
+
 // Snapshot is an immutable view of one project.
 type Snapshot struct {
 	Root string
@@ -327,6 +337,7 @@ type Snapshot struct {
 	// failed parse. SelectedScenes lists the reportable paths in order.
 	Scenes         map[string]*textresource.Document
 	SelectedScenes []string
+	SceneFiles     map[string]SceneFile
 	// DynamicLinks is every load whose path could not be read as a literal,
 	// populated only under Config.Inventory. Link.Reference holds the
 	// directory prefix the expression does name, and is empty when it names
@@ -371,6 +382,10 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 	declared := make(map[string]string)
 	var sidecars []Sidecar
 	var files []string
+	var sceneFiles map[string]SceneFile
+	if config.SceneEdits {
+		sceneFiles = make(map[string]SceneFile)
+	}
 	var scenes map[string]*textresource.Document
 	if config.Scenes {
 		scenes = make(map[string]*textresource.Document)
@@ -505,7 +520,7 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 					if strings.HasSuffix(relative, ".tscn") {
 						addResource(resources, relative, ResourceScene)
 						if config.Scenes {
-							source, err := readDiscoveredFile(name)
+							source, info, err := readDiscoveredFile(name)
 							if err != nil {
 								return fmt.Errorf("read %s: %w", relative, err)
 							}
@@ -514,6 +529,9 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 								doc = nil
 							}
 							scenes[relative] = doc
+							if config.SceneEdits {
+								sceneFiles[relative] = SceneFile{Source: source, Info: info}
+							}
 						}
 					} else {
 						addResource(resources, relative, ResourceText)
@@ -633,7 +651,7 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 		if hooks.beforeFileRead != nil {
 			hooks.beforeFileRead(name)
 		}
-		source, readErr := readDiscoveredFile(filepath.Join(root, filepath.FromSlash(name)))
+		source, _, readErr := readDiscoveredFile(filepath.Join(root, filepath.FromSlash(name)))
 		if readErr != nil {
 			return nil, fmt.Errorf("read %s: %w", name, readErr)
 		}
@@ -678,6 +696,11 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 	var selectedScenes []string
 	if config.Scenes {
 		for name := range scenes {
+			if config.SceneEdits && !filteredWalkReaches(mounts, ".", name) {
+				file := sceneFiles[name]
+				file.Mounted = true
+				sceneFiles[name] = file
+			}
 			selectedScenes = append(selectedScenes, name)
 		}
 		sort.Strings(selectedScenes)
@@ -722,6 +745,7 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 		SelectedFiles:      selectedFiles,
 		Scenes:             scenes,
 		SelectedScenes:     selectedScenes,
+		SceneFiles:         sceneFiles,
 		DynamicLinks:       dynamic,
 	}, nil
 }
@@ -1374,18 +1398,19 @@ func (e mountedDirEntry) Info() (fs.FileInfo, error) { return e.info, nil }
 // stats. A file that was removed, replaced by a directory, or replaced by a
 // special node between discovery and publication fails the load instead of
 // contributing bytes from something that is not a script.
-func readDiscoveredFile(absolute string) ([]byte, error) {
+func readDiscoveredFile(absolute string) ([]byte, fs.FileInfo, error) {
 	handle, err := os.Open(absolute)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer handle.Close()
 	info, err := handle.Stat()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, errors.New("not a regular file")
+		return nil, nil, errors.New("not a regular file")
 	}
-	return io.ReadAll(handle)
+	data, err := io.ReadAll(handle)
+	return data, info, err
 }

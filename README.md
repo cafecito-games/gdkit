@@ -1457,6 +1457,36 @@ JSON contains `checked` and `diagnostics`. Each finding has a project-relative
 The command exits 0 when clean, 1 for either finding and 2 for usage,
 project load or output errors.
 
+### Repair missing editable markers
+
+Preview and apply the same changes with these commands.
+
+```sh
+gdkit scene check --diff .
+gdkit scene write .
+gdkit scene check .
+```
+
+The writer appends each missing marker once per host. It preserves existing
+text, including comments and line endings, and verifies the added paths by
+reparsing the result. If a scene has any `scene.incomplete` findings, the
+writer skips that entire scene. Other eligible scenes can still be fixed.
+
+**Mounted scenes are read-only by default.** If you own the linked files,
+you can opt in to modifying them, including files outside the project.
+Run both commands from the project so `res://` paths resolve correctly.
+
+```sh
+gdkit scene check --diff --include-mounted .
+gdkit scene write --include-mounted .
+```
+
+The root `.gdkitignore` applies in both modes. Run `scene write --format json`
+for the checked count, `written` paths and remaining `diagnostics`.
+Exit 0 means no findings remain, 1 means some remain, and 2 signals a
+usage or I/O error. Replacement is atomic per file. If a later write
+fails, the report lists the paths already updated.
+
 ## Unused assets
 
 `gdkit assets` answers one question: is anything still using this file?
@@ -1840,7 +1870,7 @@ before the report is a single [error envelope on
 stderr](#machine-readable-failures) while stdout stays empty — so a consumer can
 tell "no report" from "an empty report".
 
-`gdkit format write`, `gdkit license write`, and `gdkit uid write` are commands
+`gdkit format write`, `gdkit license write`, `gdkit scene write`, and `gdkit uid write` are commands
 meant to run outside CI, on a developer machine or in a job that opens a pull
 request. In a gate, use their `check` form.
 
@@ -1917,7 +1947,7 @@ promised for every exit-`2` path:
   before `--format` has been read at all.
 - **The `init` commands**, which have no `--format`.
 
-`format write`, `license write`, and `uid write` are one further exception in the other
+`format write`, `license write`, `scene write`, and `uid write` are one further exception in the other
 direction: a write that fails part-way still reports on stdout which files it
 changed before failing, alongside the envelope on stderr, because that list is
 what tells you the state the project is now in.
