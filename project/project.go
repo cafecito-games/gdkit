@@ -681,7 +681,10 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 			selectedScenes = append(selectedScenes, name)
 		}
 		sort.Strings(selectedScenes)
-		selectedScenes, err = selectPaths(root, config.Selection, mounts, selectedScenes)
+		// Godot exports mounted scenes under their logical paths. Apply the
+		// usual selection filters without the dependency-only restriction
+		// used for mounted scripts and inventory files.
+		selectedScenes, err = selectPaths(root, config.Selection, nil, selectedScenes)
 		if err != nil {
 			return nil, err
 		}
