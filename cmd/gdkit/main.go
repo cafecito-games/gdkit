@@ -32,6 +32,7 @@ Usage:
   gdkit license check [flags] [project-root]
   gdkit license write [flags] [project-root]
   gdkit license init  [flags] [project-root]
+  gdkit scene check  [flags] [project-root]
   gdkit assets check [flags] [project-root]
   gdkit assets init  [flags] [project-root]
   gdkit uid check    [flags] [project-root]
@@ -54,6 +55,7 @@ Commands:
   license check  report GDScript files with missing or stale license headers
   license write  add or update managed license headers in GDScript files
   license init   write the default .gdkit/license.json configuration
+  scene check    report missing editable markers in text scenes
   assets check   report files no longer reachable from the project's roots
   assets init    write the default .gdkit/assets.json configuration
   uid check      report uid:// identities that are missing or unusable, and
@@ -93,6 +95,8 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 		return runFormat(args[1:], stdout, stderr)
 	case "license":
 		return runLicense(args[1:], stdout, stderr)
+	case "scene":
+		return runScene(args[1:], stdout, stderr)
 	case "assets":
 		return runAssets(args[1:], stdout, stderr)
 	case "uid":

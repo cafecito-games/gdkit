@@ -20,6 +20,7 @@ import (
 	"github.com/cafecito-games/gdparser/ast"
 	"github.com/cafecito-games/gdparser/lexer"
 	"github.com/cafecito-games/gdparser/parser"
+	"github.com/cafecito-games/gdparser/textresource"
 	"github.com/cafecito-games/gdparser/token"
 )
 
@@ -99,6 +100,9 @@ type Config struct {
 	// use of a uid:// identity, which is what uid reports on and repairs,
 	// while Snapshot.Links is every dependency however it was written.
 	Inventory bool
+
+	// Scenes retains parsed .tscn files for cross-scene checks.
+	Scenes bool
 	// FollowDirectorySymlinks enters a directory symlink found under a source
 	// root and indexes what it names under the link's own project-logical
 	// path. It is read-only discovery and its zero value is the behavior every
@@ -319,6 +323,10 @@ type Snapshot struct {
 	// is Files itself when no Selection narrows it. It is what a tool may
 	// report on, while Files stays the universe the references are read from.
 	SelectedFiles []string
+	// Scenes includes unselected dependencies. A nil document records a
+	// failed parse. SelectedScenes lists the reportable paths in order.
+	Scenes         map[string]*textresource.Document
+	SelectedScenes []string
 	// DynamicLinks is every load whose path could not be read as a literal,
 	// populated only under Config.Inventory. Link.Reference holds the
 	// directory prefix the expression does name, and is empty when it names
@@ -363,6 +371,10 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 	declared := make(map[string]string)
 	var sidecars []Sidecar
 	var files []string
+	var scenes map[string]*textresource.Document
+	if config.Scenes {
+		scenes = make(map[string]*textresource.Document)
+	}
 	var links []Link
 	var dynamic []Link
 	table := identities{}
@@ -492,6 +504,17 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 				if !hidden {
 					if strings.HasSuffix(relative, ".tscn") {
 						addResource(resources, relative, ResourceScene)
+						if config.Scenes {
+							source, err := readDiscoveredFile(name)
+							if err != nil {
+								return fmt.Errorf("read %s: %w", relative, err)
+							}
+							doc, parseErr := textresource.ParseFile(relative, source)
+							if parseErr != nil {
+								doc = nil
+							}
+							scenes[relative] = doc
+						}
 					} else {
 						addResource(resources, relative, ResourceText)
 					}
@@ -652,6 +675,17 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	var selectedScenes []string
+	if config.Scenes {
+		for name := range scenes {
+			selectedScenes = append(selectedScenes, name)
+		}
+		sort.Strings(selectedScenes)
+		selectedScenes, err = selectPaths(root, config.Selection, mounts, selectedScenes)
+		if err != nil {
+			return nil, err
+		}
+	}
 	var selectedFiles []string
 	if config.Inventory {
 		// The same three filters decide what a tool may act on, whatever kind
@@ -683,6 +717,8 @@ func load(config Config, hooks loaderHooks) (*Snapshot, error) {
 		Files:              files,
 		Links:              links,
 		SelectedFiles:      selectedFiles,
+		Scenes:             scenes,
+		SelectedScenes:     selectedScenes,
 		DynamicLinks:       dynamic,
 	}, nil
 }
