@@ -1,6 +1,6 @@
 ---
 name: gdkit
-description: Use the gdkit CLI to check and repair Godot 4 projects. Use when linting or formatting GDScript, investigating dependency cycles, missing nodes on export, broken uid:// references or unused assets, maintaining generated methods and license headers, querying Godot config files, or setting up gdkit CI checks.
+description: Use the gdkit CLI to check and repair Godot 4 projects. Use when linting or formatting GDScript, investigating dependency cycles, missing nodes on export, broken uid:// references or unused assets, maintaining generated methods and license headers, querying Godot config files, configuring .gdkitignore or CI checks, or changing gdkit itself.
 ---
 
 # gdkit for Godot 4
@@ -16,18 +16,22 @@ the project's pinned binary or wrapper. If installation is needed, see
 The examples below use v0.16.0 or newer and assume the Godot root is `.`.
 Put flags before positional arguments.
 
+For configuration, ignore patterns, symlink behavior, JSON report fields and
+CI exit handling, see [scope and automation](references/scope.md). For changes
+to the toolkit itself, see [gdkit development](references/development.md).
+
 ## Choose checks by what changed
 
-| Task | Start with | What to inspect |
+| Task and guide | Start with | What to inspect |
 | --- | --- | --- |
-| Edit a script | `gdkit lint check --format json .` and `gdkit format check --diff .` | Rule, location, severity and proposed formatting |
-| Move a class or introduce a dependency | `gdkit arch check --show-edges .` | Forbidden dependency direction, cycles, missing loads and engine use in pure layers |
-| Add, rename or move resources | `gdkit uid check .` | Missing sidecars, duplicate declarations and references pointing at the wrong file |
-| Edit a text scene or investigate nodes missing after export | `gdkit scene check --diff .` | Missing editable markers and unresolved scene structure |
-| Change value-object fields | `gdkit gen check --diff .` | Stale generated methods and inheritance conflicts |
-| Maintain project headers | `gdkit license check --diff .` | Missing, stale or malformed managed blocks |
-| Investigate unused files or missing dependencies | `gdkit assets check --format json .` | Unreferenced files, unreachable groups and dynamic loads |
-| Inspect project or export settings | `gdkit cfg query -r '.application.config.name' project.godot` | The actual parsed setting, including nested slash-separated keys |
+| [Edit a script](references/lint.md) | `gdkit lint check --format json .` and `gdkit format check --diff .` | Rule, location, severity and proposed formatting |
+| [Move a class or introduce a dependency](references/arch.md) | `gdkit arch check --show-edges .` | Forbidden dependency direction, cycles, missing loads and engine use in pure layers |
+| [Add, rename or move resources](references/uid.md) | `gdkit uid check .` | Missing sidecars, duplicate declarations and references pointing at the wrong file |
+| [Investigate missing nodes on export](#repair-scenes-and-identities) | `gdkit scene check --diff .` | Missing editable markers and unresolved scene structure |
+| [Change value-object fields](references/gen.md) | `gdkit gen check --diff .` | Stale generated methods and inheritance conflicts |
+| [Maintain project headers](references/writers.md) | `gdkit license check --diff .` | Missing, stale or malformed managed blocks |
+| [Investigate unused files or missing dependencies](references/assets.md) | `gdkit assets check --format json .` | Unreferenced files, unreachable groups and dynamic loads |
+| [Inspect project or export settings](references/cfg.md) | `gdkit cfg query -r '.application.config.name' project.godot` | The actual parsed setting, including nested slash-separated keys |
 
 Start with read-only checks. Compare findings with the baseline when a project
 already has violations. Fix the cause within the requested scope. A writer can
@@ -43,6 +47,7 @@ the checks. Use the project's Godot tests for runtime behavior.
   This adds to the enabled rules. An explicit `disable` wins. For semantic
   rules, check `godot_version` and the engine schema if startup fails.
 - Lint changes require source edits. Use `gdkit format write .` for layout.
+  See [formatting and header safety](references/writers.md) for refusal cases.
   A `format.unsafe` diagnostic means verification refused the rewrite.
   Inspect the syntax and suppression placement before editing manually.
 - For a dependency violation, follow the reported edge to the class reference
