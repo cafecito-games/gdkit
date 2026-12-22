@@ -78,6 +78,19 @@ go run ./cmd/gdkit arch check /path/to/godot-project
 Releases carry macOS, Linux, and Windows archives for AMD64 and ARM64 with a
 SHA-256 manifest.
 
+### Install the agent skill
+
+From your Godot project, install the [gdkit skill](skills/gdkit/SKILL.md)
+for your coding agent with the [Skills CLI](https://github.com/vercel-labs/skills).
+
+```sh
+npx skills add cafecito-games/gdkit --skill gdkit
+```
+
+The skill guides agents through choosing checks, interpreting findings,
+previewing repairs and verifying changes. Install the gdkit binary separately
+using the instructions above. For scene repair, use gdkit v0.16.0 or later.
+
 ## Contents
 
 **Tools**
