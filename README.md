@@ -88,8 +88,10 @@ npx skills add cafecito-games/gdkit --skill gdkit
 ```
 
 The skill guides agents through choosing checks, interpreting findings,
-previewing repairs and verifying changes. Install the gdkit binary separately
-using the instructions above. For scene repair, use gdkit v0.16.0 or later.
+previewing repairs and verifying changes. It includes [reference guides](skills/gdkit/references)
+for configuration, CI, troubleshooting and contributing to gdkit.
+Install the gdkit binary separately using the instructions above. For scene
+repair, use gdkit v0.16.0 or later.
 
 ## Contents
 
@@ -456,9 +458,11 @@ source tree is mounted, including one whose root path you name through a link �
 which a run with the rule off already reaches too, because the filesystem
 resolves the link when lint walks that root.
 
-Following is read-only: `gdkit format`, `gdkit gen`, and `gdkit uid` do not
-enter a mount, so no gdkit write can reach a checkout outside the project. A link the
-run cannot resolve or cannot prove to name a directory fails the run with exit
+Semantic lint reads mounted dependencies. The format, license, gen and uid
+writers skip directory mounts. Only [scene repair](#repair-missing-editable-markers)
+can edit mounted scenes, and it requires `--include-mounted`.
+
+A link that semantic lint cannot resolve or stat fails the run with exit
 `2` and a `project.load` failure naming the link's project path — a mount Godot
 would load but gdkit cannot read is not one it may guess about — and so does a
 link that closes a directory cycle. A link proven to name a regular file is
