@@ -225,7 +225,12 @@ the default branch.
   selected preset is an exit-2 failure naming it, never a clean verdict; a
   repeated section or key is rejected before any map conversion could merge it;
   a policy preset no preset matches is an error so a rename cannot retire a
-  budget. A swift exclusion is suggested only when `removesExactly` proves it
+  budget. Every selected file is opened and its evidence re-checked by
+  `VerifyFile` after the rules run, so an unreadable or changed candidate fails
+  the run even when no rule reads content. `checkStrictDocument` rejects a key
+  in any spelling but the schema's, because `encoding/json` matches field names
+  case-insensitively and a case-variant key would otherwise slip past the
+  duplicate check and overwrite a limit. A swift exclusion is suggested only when `removesExactly` proves it
   removes the reported files and nothing else the preset selects.
   The standard resource extension list lives in `project` and is shared with
   `assets`; `.json` and `.gdextension` are spelled out as export-only additions

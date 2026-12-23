@@ -1176,7 +1176,7 @@ type symlinkWalk struct {
 	// cannot know from the directory's own entry. It is asked with the same
 	// entries the walk is about to visit, so the decision and the descent
 	// cannot be about two different listings.
-	skipsListing func(logicalPath string, entries []fs.DirEntry) bool
+	skipsListing func(absolute, logicalPath string, entries []fs.DirEntry) (bool, error)
 	// mounts is every followed link, kept until the load has finished reading
 	// through all of them. See verifyMounts.
 	mounts []mountEvidence
@@ -1233,8 +1233,11 @@ func (w *symlinkWalk) walkDirectory(absolute, logical string, entry fs.DirEntry,
 	if err != nil {
 		return err
 	}
-	if w.skipsListing != nil && w.skipsListing(logical, entries) {
-		return nil
+	if w.skipsListing != nil {
+		skip, err := w.skipsListing(absolute, logical, entries)
+		if err != nil || skip {
+			return err
+		}
 	}
 	// The ancestry frame carries the identity of the object whose entries are
 	// about to be walked, which is the one readDirectory just read from.

@@ -11,6 +11,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/cafecito-games/gdparser/configfile"
+	configast "github.com/cafecito-games/gdparser/configfile/ast"
 )
 
 // PresetsFileName is the file Godot's editor keeps its export presets in.
@@ -78,14 +81,18 @@ type ExportInventory struct {
 	walk        *symlinkWalk
 	directories map[string]struct{}
 	evidence    map[string]fs.FileInfo
-	hooks       loaderHooks
+	// documents is the evidence for the manifest and the presets file, which
+	// are read whole before the walk and so can go stale during it.
+	documents map[string]fs.FileInfo
+	hooks     loaderHooks
 }
 
 // LoadExportInventory walks the project the way Godot's editor scan does and
 // returns what it found.
 //
 // A directory whose name starts with a dot is not entered, nor is one holding
-// a .gdignore marker or a project.godot of its own. Directory symlinks are
+// a .gdignore marker or a project.godot of its own, nor the visible project
+// data directory of a project that turned the hidden one off. Directory symlinks are
 // followed under the same read-only mount policy as Load's
 // FollowDirectorySymlinks, including targets outside the root, so an addon
 // mounted at two logical paths is inventoried at both. A symlink proven to
@@ -114,11 +121,19 @@ func loadExportInventory(root string, hooks loaderHooks) (*ExportInventory, erro
 		evidence:    make(map[string]fs.FileInfo),
 		hooks:       hooks,
 	}
-	if inventory.Manifest, err = readNamedFile(absolute, ManifestFileName); err != nil {
+	inventory.documents = make(map[string]fs.FileInfo, 2)
+	if inventory.Manifest, err = inventory.readDocument(ManifestFileName); err != nil {
 		return nil, err
 	}
-	if inventory.Presets, err = readNamedFile(absolute, PresetsFileName); err != nil {
+	if inventory.Presets, err = inventory.readDocument(PresetsFileName); err != nil {
 		return nil, err
+	}
+	dataDirectory, err := visibleDataDirectory(inventory.Manifest)
+	if err != nil {
+		return nil, err
+	}
+	skipped := func(logical string) bool {
+		return hiddenName(logical) || (dataDirectory != "" && logical == dataDirectory)
 	}
 	visit := func(name string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -133,7 +148,7 @@ func loadExportInventory(root string, hooks loaderHooks) (*ExportInventory, erro
 			return nil
 		}
 		if entry.IsDir() {
-			if hiddenName(relative) {
+			if skipped(relative) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -155,19 +170,23 @@ func loadExportInventory(root string, hooks loaderHooks) (*ExportInventory, erro
 	inventory.walk = &symlinkWalk{
 		root:   absolute,
 		visit:  visit,
-		prunes: hiddenName,
+		prunes: skipped,
 		hooks:  hooks,
-		skipsListing: func(logical string, entries []fs.DirEntry) bool {
+		skipsListing: func(directory, logical string, entries []fs.DirEntry) (bool, error) {
 			if logical == "." {
-				return false
+				return false, nil
 			}
 			for _, entry := range entries {
-				if entry.Name() == ignoreMarkerFileName || entry.Name() == ManifestFileName {
-					return true
+				if entry.Name() != ignoreMarkerFileName && entry.Name() != ManifestFileName {
+					continue
+				}
+				marks, err := markerExists(directory, logical, entry)
+				if err != nil || marks {
+					return marks, err
 				}
 			}
 			inventory.directories[logical] = struct{}{}
-			return false
+			return false, nil
 		},
 	}
 	if err := inventory.walk.walkRoot(absolute, "."); err != nil {
@@ -183,11 +202,61 @@ func hiddenName(logical string) bool {
 	return strings.HasPrefix(path.Base(logical), ".")
 }
 
-func readNamedFile(root, name string) ([]byte, error) {
-	data, _, err := readDiscoveredFile(filepath.Join(root, name))
+// markerExists reports whether a directory entry named like one of Godot's
+// skip markers is one. Godot asks whether a file exists at the path, which
+// follows a link and is false for a directory, so a name alone settles
+// nothing: a link has to be resolved, and one that cannot be is an error
+// rather than a guess, because guessing it present would hide a whole subtree
+// from the audit and guessing it absent would audit one Godot may skip.
+func markerExists(directory, logical string, entry fs.DirEntry) (bool, error) {
+	if entry.Type().IsRegular() {
+		return true, nil
+	}
+	if entry.Type()&fs.ModeSymlink == 0 {
+		return false, nil
+	}
+	target, err := os.Stat(filepath.Join(directory, entry.Name()))
+	if err != nil {
+		return false, fmt.Errorf("resolve symlink %s/%s: %w", logical, entry.Name(), pathless(err))
+	}
+	return !target.IsDir(), nil
+}
+
+// visibleDataDirectory returns the root-relative directory Godot keeps its
+// project data in when that directory is not the hidden .godot, or "" when it
+// is. The editor never scans its own data directory, and the visible spelling
+// carries no dot for the hidden-directory rule to catch.
+func visibleDataDirectory(manifest []byte) (string, error) {
+	file, err := configfile.ParseFile(ManifestFileName, manifest)
+	if err != nil {
+		return "", fmt.Errorf("parse %s: %w", ManifestFileName, err)
+	}
+	visible := false
+	for _, section := range file.Sections {
+		if section == nil || section.Name != "application" {
+			continue
+		}
+		for _, statement := range section.Statements {
+			assignment, ok := statement.(*configast.Assignment)
+			if !ok || assignment.Key != "config/use_hidden_project_data_directory" {
+				continue
+			}
+			literal, isBool := assignment.Value.(*configast.BoolLiteral)
+			visible = isBool && !literal.Value
+		}
+	}
+	if visible {
+		return "godot", nil
+	}
+	return "", nil
+}
+
+func (i *ExportInventory) readDocument(name string) ([]byte, error) {
+	data, info, err := readDiscoveredFile(filepath.Join(i.root, name))
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", name, pathless(err))
 	}
+	i.documents[name] = info
 	return data, nil
 }
 
@@ -267,9 +336,46 @@ func sameEvidence(recorded, current fs.FileInfo) bool {
 		current.ModTime().Equal(recorded.ModTime())
 }
 
-// Verify re-checks every followed mount, and must pass before anything derived
-// from the inventory is published. See symlinkWalk.verifyMounts.
+// VerifyFile proves an inventoried file can still be opened for reading and is
+// still the object, size, and modification time the walk recorded, without
+// reading it. A report states that a preset would pack these bytes; a file
+// that cannot be read, or is no longer the one that was measured, is one the
+// report cannot speak for.
+func (i *ExportInventory) VerifyFile(logical string) error {
+	recorded, ok := i.evidence[logical]
+	if !ok {
+		return fmt.Errorf("read %s: not an inventoried file", logical)
+	}
+	return verifyEvidence(filepath.Join(i.root, filepath.FromSlash(logical)), logical, recorded)
+}
+
+func verifyEvidence(absolute, logical string, recorded fs.FileInfo) error {
+	handle, err := os.Open(absolute)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", logical, pathless(err))
+	}
+	defer handle.Close()
+	opened, err := handle.Stat()
+	if err != nil {
+		return fmt.Errorf("read %s: %w", logical, pathless(err))
+	}
+	if !sameEvidence(recorded, opened) {
+		return fmt.Errorf("read %s: changed during the scan", logical)
+	}
+	return nil
+}
+
+// Verify re-checks the manifest, the presets file, and every followed mount,
+// and must pass before anything derived from the inventory is published. See
+// symlinkWalk.verifyMounts.
 func (i *ExportInventory) Verify() error {
+	for _, name := range []string{ManifestFileName, PresetsFileName} {
+		if recorded, ok := i.documents[name]; ok {
+			if err := verifyEvidence(filepath.Join(i.root, name), name, recorded); err != nil {
+				return err
+			}
+		}
+	}
 	if i.walk == nil {
 		return nil
 	}

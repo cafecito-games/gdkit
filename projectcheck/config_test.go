@@ -62,7 +62,13 @@ func TestLoadConfigRejectsEveryInvalidPolicy(t *testing.T) {
 		{"trailing content", `{"version": 1} {}`, failure.ConfigParse, "exactly one JSON value"},
 		{"missing version", `{}`, failure.ConfigInvalid, "unsupported project config version 0"},
 		{"unknown version", `{"version": 2}`, failure.ConfigInvalid, "unsupported project config version 2"},
-		{"unknown key", `{"version": 1, "presets": {"Linux": {"max_bytes": 1}}}`, failure.ConfigUnknownKey, `unknown key "max_bytes"`},
+		{"unknown key", `{"version": 1, "presets": {"Linux": {"max_bytes": 1}}}`, failure.ConfigUnknownKey, `unknown key "presets.Linux.max_bytes"`},
+		// encoding/json matches a field name without regard to case, so these
+		// would decode, and the second would silently replace the first.
+		{"case-variant key", `{"version": 1, "presets": {"Linux": {"max_file_bytes": 10, "MAX_FILE_BYTES": 100}}}`,
+			failure.ConfigUnknownKey, `unknown key "presets.Linux.MAX_FILE_BYTES"`},
+		{"case-variant top-level key", `{"Version": 1}`, failure.ConfigUnknownKey, `unknown key "Version"`},
+		{"preset policy is not an object", `{"version": 1, "presets": {"Linux": []}}`, failure.ConfigParse, "presets"},
 		{"unknown top-level key", `{"version": 1, "exclude": []}`, failure.ConfigUnknownKey, `unknown key "exclude"`},
 		{"duplicate key", `{"version": 1, "version": 1}`, failure.ConfigParse, `key "version" appears more than once`},
 		{"duplicate nested key", `{"version": 1, "presets": {"Linux": {"max_file_bytes": 1, "max_file_bytes": 2}}}`,

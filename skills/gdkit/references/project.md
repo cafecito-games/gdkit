@@ -72,7 +72,8 @@ Exit 2 means there is no verdict. Read the `kind` and `message` on stderr.
 - Only `export_filter="all_resources"` is modeled. Any other selected preset
   fails the run and is named with its mode. Audit the supported ones with
   `--preset NAME`, one run each, and say which presets were not assessed.
-- A broken link, directory cycle, unreadable file, missing required path,
+- A broken link, directory cycle, unreadable selected file, a file that
+  changed while the check ran, missing required path,
   repeated section or key, or gap in preset numbering each fails closed.
   Fix the input. Never work around it by disabling rules.
 - The resource model covers a fixed list of extensions plus `.json`,

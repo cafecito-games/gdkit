@@ -1738,7 +1738,10 @@ The audit walks the project the way Godot's editor scan does, which is not the
 way the other gdkit tools do:
 
 - A directory whose name starts with a dot, one holding a `.gdignore` file, and
-  one holding its own `project.godot` are not entered.
+  one holding its own `project.godot` are not entered. Neither is the visible
+  `godot/` data directory of a project that sets
+  `application/config/use_hidden_project_data_directory=false`. A marker that
+  is a link is resolved first, and one that does not resolve fails the run.
 - **`.gdkitignore` hides nothing here**, and neither does any other tool's
   `exclude`. They narrow what gdkit reports elsewhere; Godot has never heard of
   them, and `addons/` is exactly where the files this check exists for live.
@@ -1756,8 +1759,8 @@ A preset's selection is then built in the exporter's own order:
 4. minus everything `exclude_filter` matches;
 5. minus `*.import` sidecars.
 
-Filters are matched as Godot matches them: comma-separated, trimmed, empty
-entries ignored, case-insensitive, with or without a leading `res://`, `*`
+Filters are matched as Godot matches them: comma-separated, trimmed of spaces
+and control characters only, empty entries ignored, case-insensitive, with or without a leading `res://`, `*`
 crossing slashes, and `?` matching exactly one character that is not a dot.
 `development_globs` use the same matcher, so a glob that reports a file is also
 the exclusion that removes it. A development glob only classifies a file the
@@ -1904,6 +1907,10 @@ contents or project settings.
 | `0` | a complete check with no findings, or only warnings |
 | `1` | a complete check with at least one `error` finding |
 | `2` | no verdict: a usage or policy error, a manifest or preset file that is missing, unreadable, or says something twice, a gap in preset numbering, an unsupported or unknown preset, a missing required path, a broken link, a directory cycle, an unreadable file, a file that changed during the scan, or a byte total that overflows |
+
+Every file a checked preset selects must be readable and must still be the
+size it was when the run began, whether or not a rule reads it: the report
+says the preset would pack those bytes.
 
 A failed assessment outranks findings, and a partial report is never
 published: on exit `2` stdout is empty. Disabling a rule turns off that rule

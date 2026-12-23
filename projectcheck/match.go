@@ -15,12 +15,21 @@ import (
 // describe two different packs.
 type filters [][]rune
 
+// stripEdges is Godot's String::strip_edges: it removes leading and trailing
+// characters up to and including the space, and nothing else. A non-breaking
+// space pasted into a filter is therefore part of the pattern in the editor,
+// where it makes the pattern match nothing, and it has to be part of it here
+// or the audit would report an exclusion as working that the export ignores.
+func stripEdges(value string) string {
+	return strings.TrimFunc(value, func(character rune) bool { return character <= ' ' })
+}
+
 // compileFilters splits a filter list the way the editor does: on commas, with
 // surrounding whitespace trimmed and empty entries dropped.
 func compileFilters(list string) filters {
 	var compiled filters
 	for _, entry := range strings.Split(list, ",") {
-		entry = strings.TrimSpace(entry)
+		entry = stripEdges(entry)
 		if entry == "" {
 			continue
 		}

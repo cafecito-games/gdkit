@@ -105,6 +105,17 @@ func TestExportInventoryFailsClosed(t *testing.T) {
 			require.NoError(t, os.Remove(filepath.Join(root, PresetsFileName)))
 			require.NoError(t, os.Mkdir(filepath.Join(root, PresetsFileName), 0o755))
 		}, "read export_presets.cfg"},
+		{"unparseable manifest", func(t *testing.T, root string) {
+			writeExportFile(t, root, ManifestFileName, "[application\n")
+		}, "parse project.godot"},
+		{"dangling ignore marker", func(t *testing.T, root string) {
+			writeExportFile(t, root, "addons/kit/data.json", "{}")
+			require.NoError(t, os.Symlink("absent", filepath.Join(root, "addons", "kit", ".gdignore")))
+		}, "resolve symlink addons/kit/.gdignore"},
+		{"dangling project marker", func(t *testing.T, root string) {
+			writeExportFile(t, root, "addons/kit/data.json", "{}")
+			require.NoError(t, os.Symlink("absent", filepath.Join(root, "addons", "kit", "project.godot")))
+		}, "resolve symlink addons/kit/project.godot"},
 		{"broken link", func(t *testing.T, root string) {
 			require.NoError(t, os.Symlink("absent", filepath.Join(root, "dangling")))
 		}, "resolve symlink dangling"},
@@ -129,6 +140,57 @@ func TestExportInventoryFailsClosed(t *testing.T) {
 			require.ErrorContains(t, err, test.message)
 		})
 	}
+}
+
+// Godot asks whether a marker file exists, which follows a link and is false
+// for a directory.
+func TestExportInventoryDecidesMarkersTheWayGodotDoes(t *testing.T) {
+	root := exportProject(t)
+	writeExportFile(t, root, "markers/real.gdignore", "")
+	writeExportFile(t, root, "linked/data.json", "{}")
+	require.NoError(t, os.Symlink(filepath.Join("..", "markers", "real.gdignore"), filepath.Join(root, "linked", ".gdignore")))
+	writeExportFile(t, root, "directory/data.json", "{}")
+	require.NoError(t, os.Mkdir(filepath.Join(root, "directory", ".gdignore"), 0o755))
+	writeExportFile(t, root, "directory/project.godot/inner.json", "{}")
+
+	inventory, err := LoadExportInventory(root)
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"directory/data.json", "directory/project.godot/inner.json",
+		"export_presets.cfg", "markers/real.gdignore", "project.godot",
+	}, exportPaths(inventory))
+}
+
+// A project can turn the hidden data directory off, and Godot then keeps its
+// cache in a directory with no dot for the hidden rule to catch.
+func TestExportInventorySkipsTheVisibleProjectDataDirectory(t *testing.T) {
+	root := exportProject(t)
+	writeExportFile(t, root, "godot/imported/cache.json", "{}")
+	writeExportFile(t, root, "addons/godot/data.json", "{}")
+
+	inventory, err := LoadExportInventory(root)
+	require.NoError(t, err)
+	assert.Contains(t, exportPaths(inventory), "godot/imported/cache.json")
+
+	writeExportFile(t, root, ManifestFileName,
+		"config_version=5\n\n[application]\n\nconfig/use_hidden_project_data_directory=false\n")
+	inventory, err = LoadExportInventory(root)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"addons/godot/data.json", "export_presets.cfg", "project.godot"}, exportPaths(inventory))
+	assert.False(t, inventory.HasDirectory("godot"))
+}
+
+func TestVerifyFileRejectsAFileThatCannotBeReadOrChanged(t *testing.T) {
+	root := exportProject(t)
+	writeExportFile(t, root, "data/a.json", "{}")
+	inventory, err := LoadExportInventory(root)
+	require.NoError(t, err)
+	require.NoError(t, inventory.VerifyFile("data/a.json"))
+	require.ErrorContains(t, inventory.VerifyFile("data/absent.json"), "not an inventoried file")
+	writeExportFile(t, root, "data/a.json", "{\"grown\": true}")
+	require.ErrorContains(t, inventory.VerifyFile("data/a.json"), "read data/a.json: changed during the scan")
+	writeExportFile(t, root, PresetsFileName, "[preset.0]\nname=\"Renamed\"\n")
+	require.ErrorContains(t, inventory.Verify(), "read export_presets.cfg: changed during the scan")
 }
 
 func TestExportInventoryDoesNotResolveALinkGodotWouldNotEnter(t *testing.T) {

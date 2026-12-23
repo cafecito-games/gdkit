@@ -136,8 +136,10 @@ func (c *Checker) Check(inventory *project.ExportInventory, options Options) (Re
 		}
 	}
 	digests := &digestCache{inventory: inventory, known: make(map[string][sha256.Size]byte)}
+	var selections [][]project.ExportFile
 	for _, current := range selected {
 		files := c.selectFiles(inventory, current)
+		selections = append(selections, files)
 		total, err := totalBytes(current.name, files)
 		if err != nil {
 			return Report{}, err
@@ -152,8 +154,22 @@ func (c *Checker) Check(inventory *project.ExportInventory, options Options) (Re
 		}
 		report.Diagnostics = append(report.Diagnostics, findings...)
 	}
-	// Every content read went through a mount by its logical path, so the
-	// mounts are re-verified only now, after the last of them.
+	// Nothing is published about a file that cannot be read or is no longer
+	// the one that was measured. This runs after every rule so it also covers
+	// the time the rules took, and before the mounts are re-verified because
+	// it reads through them by logical path.
+	verified := make(map[string]struct{})
+	for _, files := range selections {
+		for _, file := range files {
+			if _, done := verified[file.Path]; done {
+				continue
+			}
+			verified[file.Path] = struct{}{}
+			if err := inventory.VerifyFile(file.Path); err != nil {
+				return Report{}, failure.WrapPath(failure.ProjectLoad, file.Path, err)
+			}
+		}
+	}
 	if err := inventory.Verify(); err != nil {
 		return Report{}, failure.Wrap(failure.ProjectLoad, err)
 	}

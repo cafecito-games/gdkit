@@ -410,23 +410,6 @@ func TestADisabledRuleCannotMaskInvalidInputs(t *testing.T) {
 	require.ErrorContains(t, err, `"Linux" (export_filter "resources")`)
 }
 
-func TestDisablingDuplicatesReadsNoContent(t *testing.T) {
-	checker, err := NewChecker(withSeverity(map[string]Severity{RuleDuplicateResources: SeverityWarning}))
-	require.NoError(t, err)
-	// A hand-built inventory has no evidence to read content through, so a
-	// content read would fail the run.
-	inventory := &project.ExportInventory{
-		Manifest: []byte("config_version=5\n"),
-		Presets:  []byte(presetsDocument(presetFixture{name: "Linux"})),
-		Files:    []project.ExportFile{{Path: "a.json", Size: 4}, {Path: "b.json", Size: 4}},
-	}
-	_, err = checker.Check(inventory, Options{})
-	require.ErrorContains(t, err, "read a.json")
-	report, err := checker.Check(inventory, Options{Disable: []string{RuleDuplicateResources}})
-	require.NoError(t, err)
-	assert.Empty(t, report.Diagnostics)
-}
-
 func TestByteTotalsFailRatherThanWrap(t *testing.T) {
 	checker, err := NewChecker(DefaultConfig())
 	require.NoError(t, err)
@@ -468,7 +451,6 @@ func TestPresetDocumentFailuresNameTheOffendingKey(t *testing.T) {
 		{name: "include is not a string", presets: header + "include_filter=true\n", message: "include_filter in [preset.0] must be a string", key: "preset.0.include_filter"},
 		{name: "manifest repeats a key", presets: header, manifest: "[application]\nconfig/name=\"A\"\nconfig/name=\"B\"\n", message: `project.godot: key "config/name" is assigned more than once`, key: "application.config/name"},
 		{name: "manifest repeats a section", presets: header, manifest: "[application]\n[application]\n", message: "project.godot: section [application] appears more than once", key: "application"},
-		{name: "manifest unparseable", presets: header, manifest: "[application\n", message: "parse project.godot"},
 		{name: "manifest empty", presets: header, manifest: "", message: "project.godot is empty"},
 	}
 	for _, test := range tests {
@@ -487,6 +469,18 @@ func TestPresetDocumentFailuresNameTheOffendingKey(t *testing.T) {
 			assert.Equal(t, test.key, labelled.Key)
 		})
 	}
+}
+
+// Godot trims a filter entry of characters up to the space and no others, so a
+// non-breaking space stays in the pattern and the exclusion matches nothing.
+func TestAnExclusionGodotWouldNotApplyIsNotApplied(t *testing.T) {
+	root := frameworkProject(t, presetFixture{name: "Linux", exclude: "tests/*,\u00a0*.abi.json"})
+	report := mustCheck(t, root, DefaultConfig(), Options{})
+	assert.Equal(t, 4, report.CheckedPresets[0].CandidateCount)
+	assert.Equal(t, []string{"Linux:" + RuleSwiftABIMetadata}, rulesOf(report))
+
+	root = frameworkProject(t, presetFixture{name: "Linux", exclude: "tests/*,\t *.abi.json\r"})
+	assert.Equal(t, 1, mustCheck(t, root, DefaultConfig(), Options{}).CheckedPresets[0].CandidateCount)
 }
 
 func TestMissingFiltersMeanEmptyFilters(t *testing.T) {
@@ -555,31 +549,85 @@ func TestRequiredPathsMustBeInTheTreeGodotScans(t *testing.T) {
 	}
 }
 
-func TestAnUnreadableDuplicateCandidateFailsTheRun(t *testing.T) {
+// A report says a preset would pack these bytes, so a selected file nobody can
+// read fails the run whether or not any rule needs its contents.
+func TestAnUnreadableSelectedFileFailsTheRun(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root reads every file")
 	}
-	root := t.TempDir()
-	writeTree(t, root, map[string]string{
-		"project.godot":      "config_version=5\n",
-		"export_presets.cfg": presetsDocument(presetFixture{name: "Linux"}),
-		"data/a.json":        "{\"value\": 1}\n",
-		"data/b.json":        "{\"value\": 1}\n",
-	})
-	require.NoError(t, os.Chmod(filepath.Join(root, "data", "b.json"), 0o000))
-	duplicates := withSeverity(map[string]Severity{RuleDuplicateResources: SeverityWarning})
-	_, err := check(t, root, duplicates, Options{})
-	require.ErrorContains(t, err, "read data/b.json")
-	assert.NotContains(t, err.Error(), root)
-	// The same tree is fine when nothing needs the bytes.
-	mustCheck(t, root, DefaultConfig(), Options{})
+	for name, config := range map[string]Config{
+		"default rules":   DefaultConfig(),
+		"with duplicates": withSeverity(map[string]Severity{RuleDuplicateResources: SeverityWarning}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			writeTree(t, root, map[string]string{
+				"project.godot":        "config_version=5\n",
+				"export_presets.cfg":   presetsDocument(presetFixture{name: "Linux"}, presetFixture{name: "Slim", exclude: "data/b.json"}),
+				"data/a.json":          "{\"value\": 1}\n",
+				"data/b.json":          "{\"value\": 1}\n",
+				"notes/unselected.txt": "x\n",
+			})
+			require.NoError(t, os.Chmod(filepath.Join(root, "data", "b.json"), 0o000))
+			require.NoError(t, os.Chmod(filepath.Join(root, "notes", "unselected.txt"), 0o000))
+			_, err := check(t, root, config, Options{})
+			require.ErrorContains(t, err, "read data/b.json")
+			assert.NotContains(t, err.Error(), root)
+			labelled, ok := failure.Of(err)
+			require.True(t, ok)
+			assert.Equal(t, failure.ProjectLoad, labelled.Kind)
+			assert.Equal(t, "data/b.json", labelled.Path)
+			// A preset that does not select the file is not about it, and an
+			// unreadable file no preset selects is nobody's evidence.
+			mustCheck(t, root, config, Options{Preset: "Slim"})
+		})
+	}
+}
+
+func TestEvidenceThatChangedAfterDiscoveryFailsTheRun(t *testing.T) {
+	changes := map[string]struct {
+		change  func(t *testing.T, root string)
+		message string
+	}{
+		"selected file grew": {func(t *testing.T, root string) {
+			require.NoError(t, os.WriteFile(filepath.Join(root, "data", "a.json"), []byte("{\"value\": 1, \"more\": 2}\n"), 0o644))
+		}, "read data/a.json: changed during the scan"},
+		"selected file removed": {func(t *testing.T, root string) {
+			require.NoError(t, os.Remove(filepath.Join(root, "data", "a.json")))
+		}, "read data/a.json"},
+		"presets rewritten": {func(t *testing.T, root string) {
+			require.NoError(t, os.WriteFile(filepath.Join(root, "export_presets.cfg"),
+				[]byte(presetsDocument(presetFixture{name: "Linux", exclude: "*"})), 0o644))
+		}, "read export_presets.cfg: changed during the scan"},
+		"manifest removed": {func(t *testing.T, root string) {
+			require.NoError(t, os.Remove(filepath.Join(root, "project.godot")))
+		}, "read project.godot"},
+	}
+	for name, test := range changes {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			writeTree(t, root, map[string]string{
+				"project.godot":      "config_version=5\n",
+				"export_presets.cfg": presetsDocument(presetFixture{name: "Linux"}),
+				"data/a.json":        "{\"value\": 1}\n",
+			})
+			checker, err := NewChecker(DefaultConfig())
+			require.NoError(t, err)
+			inventory, err := project.LoadExportInventory(root)
+			require.NoError(t, err)
+			test.change(t, root)
+			_, err = checker.Check(inventory, Options{})
+			require.ErrorContains(t, err, test.message)
+			labelled, ok := failure.Of(err)
+			require.True(t, ok)
+			assert.Equal(t, failure.ProjectLoad, labelled.Kind)
+		})
+	}
 }
 
 func TestAMountRetargetedDuringTheCheckFailsTheRun(t *testing.T) {
 	root := t.TempDir()
 	first, second := t.TempDir(), t.TempDir()
-	writeTree(t, first, map[string]string{"data.json": "{}\n"})
-	writeTree(t, second, map[string]string{"data.json": "{}\n"})
 	writeTree(t, root, map[string]string{
 		"project.godot":      "config_version=5\n",
 		"export_presets.cfg": presetsDocument(presetFixture{name: "Linux"}),

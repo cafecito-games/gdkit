@@ -87,8 +87,12 @@ func LoadConfig(root, name string) (Config, error) {
 	if err := checkMinimumVersion(data, name); err != nil {
 		return Config{}, failure.WrapKey(failure.ConfigVersionFloor, name, "minimum_gdkit_version", err)
 	}
-	if key, err := checkStrictDocument(data); err != nil {
-		return Config{}, failure.WrapKey(failure.ConfigParse, name, key, fmt.Errorf("parse project config: %w", err))
+	if key, unknown, err := checkStrictDocument(data); err != nil {
+		kind := failure.ConfigParse
+		if unknown {
+			kind = failure.ConfigUnknownKey
+		}
+		return Config{}, failure.WrapKey(kind, name, key, fmt.Errorf("parse project config: %w", err))
 	}
 	var config Config
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -134,31 +138,53 @@ func checkMinimumVersion(data []byte, configPath string) error {
 	return versiongate.CheckFloor(configPath, document.MinimumGdkitVersion, detectedVersion())
 }
 
-// checkStrictDocument rejects the two things encoding/json accepts silently
-// and a policy must not contain: an object key written twice, where the
-// decoder keeps the last, and a null, which decodes as though the key were
-// absent. Either way the policy enforced would not be the policy written. It
-// returns the JSON path of the offending key.
-func checkStrictDocument(data []byte) (string, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	return strictValue(decoder, "")
+// documentLevel is where in the policy document an object sits, which decides
+// the keys it may hold.
+type documentLevel int
+
+const (
+	levelRoot documentLevel = iota
+	levelPresets
+	levelPresetPolicy
+	levelFree
+)
+
+// schemaKeys are the exact key spellings each fixed-shape object accepts.
+var schemaKeys = map[documentLevel][]string{
+	levelRoot:         {"version", "minimum_gdkit_version", "required_paths", "severity", "presets"},
+	levelPresetPolicy: {"development_globs", "max_file_bytes", "max_total_bytes"},
 }
 
-func strictValue(decoder *json.Decoder, location string) (string, error) {
+// checkStrictDocument rejects what encoding/json accepts silently and a policy
+// must not contain: an object key written twice, where the decoder keeps the
+// last; a null, which decodes as though the key were absent; and a key in any
+// spelling but the schema's, because the decoder matches field names without
+// regard to case, so "MAX_FILE_BYTES" beside "max_file_bytes" would be two
+// distinct keys to a duplicate check and one field to the decoder. In each
+// case the policy enforced would not be the policy written. It returns the
+// JSON path of the offending key.
+func checkStrictDocument(data []byte) (string, bool, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	return strictValue(decoder, "", levelRoot)
+}
+
+// strictValue reports the offending location, whether the offense is an
+// unknown key, and the error.
+func strictValue(decoder *json.Decoder, location string, level documentLevel) (string, bool, error) {
 	token, err := decoder.Token()
 	if err != nil {
-		return location, err
+		return location, false, err
 	}
 	switch token {
 	case nil:
-		return location, fmt.Errorf("%s must not be null", describeLocation(location))
+		return location, false, fmt.Errorf("%s must not be null", describeLocation(location))
 	case json.Delim('{'):
 		seen := map[string]struct{}{}
 		for decoder.More() {
 			keyToken, err := decoder.Token()
 			if err != nil {
-				return location, err
+				return location, false, err
 			}
 			key, _ := keyToken.(string)
 			child := key
@@ -166,25 +192,45 @@ func strictValue(decoder *json.Decoder, location string) (string, error) {
 				child = location + "." + key
 			}
 			if _, duplicate := seen[key]; duplicate {
-				return child, fmt.Errorf("key %q appears more than once", child)
+				return child, false, fmt.Errorf("key %q appears more than once", child)
 			}
 			seen[key] = struct{}{}
-			if failed, err := strictValue(decoder, child); err != nil {
-				return failed, err
+			next := levelFree
+			if allowed, fixed := schemaKeys[level]; fixed {
+				if !contains(allowed, key) {
+					return child, true, fmt.Errorf("unknown key %q", child)
+				}
+				if level == levelRoot && key == "presets" {
+					next = levelPresets
+				}
+			} else if level == levelPresets {
+				next = levelPresetPolicy
+			}
+			if failed, unknown, err := strictValue(decoder, child, next); err != nil {
+				return failed, unknown, err
 			}
 		}
 		_, err = decoder.Token()
-		return location, err
+		return location, false, err
 	case json.Delim('['):
 		for index := 0; decoder.More(); index++ {
-			if failed, err := strictValue(decoder, fmt.Sprintf("%s[%d]", location, index)); err != nil {
-				return failed, err
+			if failed, unknown, err := strictValue(decoder, fmt.Sprintf("%s[%d]", location, index), levelFree); err != nil {
+				return failed, unknown, err
 			}
 		}
 		_, err = decoder.Token()
-		return location, err
+		return location, false, err
 	}
-	return location, nil
+	return location, false, nil
+}
+
+func contains(values []string, wanted string) bool {
+	for _, value := range values {
+		if value == wanted {
+			return true
+		}
+	}
+	return false
 }
 
 func describeLocation(location string) string {
@@ -258,7 +304,7 @@ func (c Config) validate() (*compiledConfig, error) {
 		policy := c.Presets[name]
 		entry := compiledPreset{maxFileBytes: policy.MaxFileBytes, maxTotalBytes: policy.MaxTotalBytes}
 		for _, glob := range policy.DevelopmentGlobs {
-			trimmed := strings.TrimSpace(glob)
+			trimmed := stripEdges(glob)
 			// A comma would split into two patterns in an exclude_filter, so
 			// the glob could not be offered back as the exclusion it is.
 			if trimmed == "" || strings.Contains(trimmed, ",") {
