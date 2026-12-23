@@ -1170,6 +1170,13 @@ type symlinkWalk struct {
 	// that would otherwise have succeeded.
 	prunes func(logicalPath string) bool
 	hooks  loaderHooks
+	// skipsListing, when set, lets the caller refuse a directory after seeing
+	// what it holds. The export inventory needs it: Godot decides whether to
+	// scan a directory by the marker files inside it, which the callback
+	// cannot know from the directory's own entry. It is asked with the same
+	// entries the walk is about to visit, so the decision and the descent
+	// cannot be about two different listings.
+	skipsListing func(absolute, logicalPath string, entries []fs.DirEntry) (bool, error)
 	// mounts is every followed link, kept until the load has finished reading
 	// through all of them. See verifyMounts.
 	mounts []mountEvidence
@@ -1225,6 +1232,12 @@ func (w *symlinkWalk) walkDirectory(absolute, logical string, entry fs.DirEntry,
 	entries, opened, err := w.readDirectory(absolute, logical, validated)
 	if err != nil {
 		return err
+	}
+	if w.skipsListing != nil {
+		skip, err := w.skipsListing(absolute, logical, entries)
+		if err != nil || skip {
+			return err
+		}
 	}
 	// The ancestry frame carries the identity of the object whose entries are
 	// about to be walked, which is the one readDirectory just read from.

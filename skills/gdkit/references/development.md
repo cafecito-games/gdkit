@@ -32,6 +32,11 @@ writers verify both the intended change and what remains byte-identical.
 - Assets deliberately retain possible uses. Preserve class-name edges
   even through shadowing and do not prune dependencies with reporting
   filters. Use `internal/respath` for shared path resolution.
+- The export audit models Godot's exporter. Keep its filter matcher
+  identical to Godot's and its walk limited to what the editor scans.
+  Never let `.gdkitignore` or a selection hide a candidate. An unsupported
+  preset or unreadable input must fail the run. With `GODOT_BIN` set to a
+  4.7.2 editor, `TestProjectCheckGodotExport` compares against a real pack.
 - ConfigFile conversion must produce gojq-compatible values. Preserve
   prefix collisions, tagged dictionaries and Object identity. Test both
   query results and Godot rendering for new Variant shapes.

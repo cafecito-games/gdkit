@@ -14,6 +14,7 @@ without touching the project, run init in a disposable directory.
 | license | `license.json` |
 | gen | `generate.json`, also reads `format.json` |
 | assets | `assets.json` |
+| project | `project.json`, hand-written, no `init` |
 
 Pass `--config` before the root to select another policy relative to that
 root. UID and scene checks have no config file. ConfigFile queries read
@@ -51,6 +52,7 @@ brackets can be literal. Test representative matches.
 | lint | Semantic runs retain hidden dependencies and follow directory links. A broken dependency can degrade type information. Ordinary runs filter discovery. |
 | gen | Indexes the inheritance graph beyond selected targets. Review orphan diagnostics before pruning. |
 | assets | Hidden files still carry outgoing references. |
+| project | Ignores `.gdkitignore` and every other tool's exclusions. Only Godot's own `.gdignore`, hidden directories and nested projects narrow the audit. |
 | scene | Ignored hosts can resolve other scenes. Mounted hosts are checked by default. |
 | uid | An ignored identity claim can still resolve a reference. |
 | format and license | Filters limit which scripts are read and rewritten. |

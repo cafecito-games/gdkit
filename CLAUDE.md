@@ -36,6 +36,8 @@ go run ./cmd/gdkit uid check /path/to/godot-project
 go run ./cmd/gdkit uid write --repair /path/to/godot-project
 go run ./cmd/gdkit assets check /path/to/godot-project
 go run ./cmd/gdkit assets check --format json .
+go run ./cmd/gdkit project check /path/to/godot-project
+go run ./cmd/gdkit project check --preset Linux --format json .
 go run ./cmd/gdkit cfg query '.application.config.name' /path/to/project.godot
 
 # Release packaging (same commands CI runs)
@@ -189,6 +191,50 @@ the default branch.
   default list omits `.json` because a repository holds more tooling JSON than
   game data, and the default `exclude` is wider than every other tool's because
   this is the only one that inventories a repository rather than its scripts.
+- `projectcheck/` — the export audit behind `gdkit project check`: for each
+  export preset it models which files Godot packs and reports the ones worth a
+  second look. `Check` is pure and there is no writer. `export.swift-abi-metadata`,
+  `export.duplicate-resources`, `export.development-files`, and
+  `export.size-budget` are its public rule names, held with their default
+  severities and help in one `registry`.
+  It asks a different question from `assets` — whether a preset packs a file,
+  not whether the game references it — and so it reads a different universe.
+  `project.LoadExportInventory` is a separate discovery path rather than a
+  seventh `Config` option because it disagrees with `Load` on purpose: it honors
+  `.gdignore`, hidden directories, and a nested `project.godot`, which `Load`
+  does not, and it honors neither `.gdkitignore` nor any selection, which every
+  other tool does. Godot has never heard of `.gdkitignore`, and `addons/` is
+  where the files this check exists for live. It reuses `symlinkWalk` through
+  the `skipsListing` hook, because Godot decides whether to scan a directory by
+  the marker files inside it, which the visit callback cannot see. The
+  inventory is metadata only; `ContentDigest` is the one content read, used
+  only for files that share a size, and it revalidates identity, size, and
+  modification time around the read.
+  `match.go` reproduces Godot's `String::matchn` rather than using
+  `internal/glob`, and the difference is the point: in a Godot filter `*`
+  crosses a slash, `?` is one character that is not a dot, and case is ignored.
+  A development glob uses the same matcher so that the glob which reports a
+  file is also the exclusion that removes it. `selectFiles` follows the
+  exporter's own order — scanned resources, the `*.ico`/`*.icns` patterns,
+  `include_filter`, `exclude_filter`, then `*.import` — and
+  `TestProjectCheckGodotExport` holds it against a real 4.7.2 export when
+  `GODOT_BIN` is set. That test ignores the headless editor's exit status and
+  trusts the pack, because the editor can fail during teardown after writing a
+  complete one.
+  It fails closed everywhere: only `all_resources` is modeled and any other
+  selected preset is an exit-2 failure naming it, never a clean verdict; a
+  repeated section or key is rejected before any map conversion could merge it;
+  a policy preset no preset matches is an error so a rename cannot retire a
+  budget. Every selected file is opened and its evidence re-checked by
+  `VerifyFile` after the rules run, so an unreadable or changed candidate fails
+  the run even when no rule reads content. `checkStrictDocument` rejects a key
+  in any spelling but the schema's, because `encoding/json` matches field names
+  case-insensitively and a case-variant key would otherwise slip past the
+  duplicate check and overwrite a limit. A swift exclusion is suggested only when `removesExactly` proves it
+  removes the reported files and nothing else the preset selects.
+  The standard resource extension list lives in `project` and is shared with
+  `assets`; `.json` and `.gdextension` are spelled out as export-only additions
+  because `assets` deliberately leaves `.json` out of what it reports.
 - `project/` — discovery and parsing. The only package that reads a project from
   disk, so every tool agrees on scope and parses once. `Config.HonorIgnoreFile`
   is how lint, format, and uid share the root `.gdkitignore`; `architecture`
@@ -605,7 +651,10 @@ allowlist exceptions match on. Renaming one breaks existing project allowlists.
 
 `assets` has its own rule names (`asset.unreferenced`, `asset.unreachable`,
 `asset.dynamic`, `asset.missing`) under the same contract, and its own severity
-map in the shape `lint` uses.
+map in the shape `lint` uses. `projectcheck` has its own too
+(`export.swift-abi-metadata`, `export.duplicate-resources`,
+`export.development-files`, `export.size-budget`), with `off` as a third
+severity.
 
 Exit codes: `0` clean, `1` architecture violations, `2` configuration/usage/IO
 failure. `cmd/gdkit` returns `2` from every error path before analysis completes.

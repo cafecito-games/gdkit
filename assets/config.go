@@ -14,6 +14,7 @@ import (
 	"github.com/cafecito-games/gdkit/internal/failure"
 	"github.com/cafecito-games/gdkit/internal/glob"
 	"github.com/cafecito-games/gdkit/internal/versiongate"
+	"github.com/cafecito-games/gdkit/project"
 )
 
 // DefaultConfigPath is where assets init writes and assets check reads.
@@ -88,15 +89,10 @@ var defaultSeverity = map[string]Severity{
 // decides the tool does not understand their project. A JSON file is still
 // read for the references inside it, so a data table keeps what it names
 // alive; a project whose data really is JSON adds the extension back.
-var defaultAssetExtensions = []string{
-	".escn", ".gd", ".gdshader", ".gdshaderinc", ".res", ".scn", ".tres", ".tscn",
-	".bmp", ".dds", ".exr", ".hdr", ".jpeg", ".jpg", ".ktx", ".png", ".svg", ".tga", ".webp",
-	".aac", ".flac", ".mp3", ".ogg", ".wav",
-	".fnt", ".otf", ".ttf", ".woff", ".woff2",
-	".dae", ".fbx", ".glb", ".gltf", ".obj",
-	".csv", ".po", ".translation",
-	".ogv", ".theme",
-}
+//
+// The list itself is the shared standard resource vocabulary in project, which
+// the export audit extends with its own explicit additions.
+var defaultAssetExtensions = project.StandardResourceExtensions()
 
 // DefaultConfig is both the zero-config policy and what assets init writes.
 //

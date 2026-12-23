@@ -60,6 +60,8 @@ Commands:
   scene write    append missing editable markers (--include-mounted for linked scenes)
   assets check   report files no longer reachable from the project's roots
   assets init    write the default .gdkit/assets.json configuration
+  project check  estimate what each export preset packs and report unwanted
+                 files, duplicates, and size overruns (--preset for one)
   uid check      report uid:// identities that are missing or unusable, and
                  references that resolve to nothing or to the wrong file
   uid write      create the missing .uid sidecars Godot would have written and
@@ -101,6 +103,8 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 		return runScene(args[1:], stdout, stderr)
 	case "assets":
 		return runAssets(args[1:], stdout, stderr)
+	case "project":
+		return runProject(args[1:], stdout, stderr)
 	case "uid":
 		return runUID(args[1:], stdout, stderr)
 	case "gen":
