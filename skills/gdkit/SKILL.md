@@ -1,6 +1,6 @@
 ---
 name: gdkit
-description: Use the gdkit CLI to check and repair Godot 4 projects. Use when linting or formatting GDScript, investigating dependency cycles, missing nodes on export, broken uid:// references or unused assets, maintaining generated methods and license headers, querying Godot config files, configuring .gdkitignore or CI checks, or changing gdkit itself.
+description: Use the gdkit CLI to check and repair Godot 4 projects. Use when linting or formatting GDScript, investigating dependency cycles, missing nodes on export, broken uid:// references, unused assets or unwanted files and size overruns in an export, maintaining generated methods and license headers, querying Godot config files, configuring .gdkitignore or CI checks, or changing gdkit itself.
 ---
 
 # gdkit for Godot 4
@@ -31,6 +31,7 @@ to the toolkit itself, see [gdkit development](references/development.md).
 | [Change value-object fields](references/gen.md) | `gdkit gen check --diff .` | Stale generated methods and inheritance conflicts |
 | [Maintain project headers](references/writers.md) | `gdkit license check --diff .` | Missing, stale or malformed managed blocks |
 | [Investigate unused files or missing dependencies](references/assets.md) | `gdkit assets check --format json .` | Unreferenced files, unreachable groups and dynamic loads |
+| [Check what an export will pack](references/project.md) | `gdkit project check --format json .` | Compiler metadata, duplicates, development files and size overruns per preset |
 | [Inspect project or export settings](references/cfg.md) | `gdkit cfg query -r '.application.config.name' project.godot` | The actual parsed setting, including nested slash-separated keys |
 
 Start with read-only checks. Compare findings with the baseline when a project
@@ -107,13 +108,19 @@ After resource moves, recheck scenes and static loads.
   proposing removal. Never delete files solely from this report. For a
   confirmed runtime entry point, add a `keep` pattern with a `reason` in
   `.gdkit/assets.json` so its dependencies stay reachable too.
+- Run `gdkit project check .` after installing addons and before a release
+  build. It estimates what each `all_resources` preset packs. Fix findings
+  in the preset's `exclude_filter`, never by deleting addon files. It
+  refuses presets it cannot assess with exit 2. See the
+  [export audit guide](references/project.md) and confirm with a real export.
 
 ## Configuration and automation
 
 Read existing `.gdkit/` files and the root `.gdkitignore` first. Ignored
 scenes still resolve as dependencies. Architecture checks use their own
 exclusions. To adopt a tool, `init` is available for arch, lint, format,
-license, gen and assets. Avoid overwriting existing policies.
+license, gen and assets. Avoid overwriting existing policies. The export
+audit reads an optional hand-written `.gdkit/project.json`.
 
 For Godot ConfigFile queries use jq syntax. Quote literal section names
 with dots, e.g. `gdkit cfg query -r '.["preset.0"].name' export_presets.cfg`.
@@ -121,11 +128,12 @@ Use `--flat` for literal slash keys and `-e` for assertions. With `-e`, no
 output or a final false or null yields exit 1.
 
 In CI, use checks and preserve each command's exit code. Add
-`--minimum-version 0.16.0` when relying on the scene repair preview.
+`--minimum-version 0.16.0` when relying on the scene repair preview, or
+`0.17.0` for the export audit.
 Use `--format json` for automation and run text `--diff` separately.
 Inspect the full report, including proposed changes in `results` when present.
 
-- **0** means success. Lint and assets can still report warnings.
+- **0** means success. Lint, assets and project can still report warnings.
 - **1** means blocking findings or pending changes on a check. After a write,
   inspect remaining findings and files already changed.
 - **2** means usage, configuration or I/O failure. Inspect stderr for the
