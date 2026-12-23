@@ -7,6 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/cafecito-games/gdkit/internal/failure"
 )
 
 func writeExportFile(t *testing.T, root, name, contents string) {
@@ -153,10 +155,13 @@ func TestExportInventoryDecidesMarkersTheWayGodotDoes(t *testing.T) {
 	require.NoError(t, os.Mkdir(filepath.Join(root, "directory", ".gdignore"), 0o755))
 	writeExportFile(t, root, "directory/project.godot/inner.json", "{}")
 
+	writeExportFile(t, root, "device/data.json", "{}")
+	require.NoError(t, os.Symlink(os.DevNull, filepath.Join(root, "device", "project.godot")))
+
 	inventory, err := LoadExportInventory(root)
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"directory/data.json", "directory/project.godot/inner.json",
+		"device/data.json", "directory/data.json", "directory/project.godot/inner.json",
 		"export_presets.cfg", "markers/real.gdignore", "project.godot",
 	}, exportPaths(inventory))
 }
@@ -172,12 +177,22 @@ func TestExportInventorySkipsTheVisibleProjectDataDirectory(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, exportPaths(inventory), "godot/imported/cache.json")
 
+	for _, manifest := range []string{
+		"config_version=5\n\n[application]\n\nconfig/use_hidden_project_data_directory=false\n",
+		"config_version=5\napplication/config/use_hidden_project_data_directory=false\n",
+		"config_version=5\n\n[application/config]\n\nuse_hidden_project_data_directory=false\n",
+	} {
+		writeExportFile(t, root, ManifestFileName, manifest)
+		inventory, err = LoadExportInventory(root)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"addons/godot/data.json", "export_presets.cfg", "project.godot"}, exportPaths(inventory), manifest)
+		assert.False(t, inventory.HasDirectory("godot"))
+	}
 	writeExportFile(t, root, ManifestFileName,
-		"config_version=5\n\n[application]\n\nconfig/use_hidden_project_data_directory=false\n")
+		"config_version=5\n\n[application]\n\nconfig/use_hidden_project_data_directory=true\n")
 	inventory, err = LoadExportInventory(root)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"addons/godot/data.json", "export_presets.cfg", "project.godot"}, exportPaths(inventory))
-	assert.False(t, inventory.HasDirectory("godot"))
+	assert.Contains(t, exportPaths(inventory), "godot/imported/cache.json")
 }
 
 func TestVerifyFileRejectsAFileThatCannotBeReadOrChanged(t *testing.T) {
@@ -191,6 +206,39 @@ func TestVerifyFileRejectsAFileThatCannotBeReadOrChanged(t *testing.T) {
 	require.ErrorContains(t, inventory.VerifyFile("data/a.json"), "read data/a.json: changed during the scan")
 	writeExportFile(t, root, PresetsFileName, "[preset.0]\nname=\"Renamed\"\n")
 	require.ErrorContains(t, inventory.Verify(), "read export_presets.cfg: changed during the scan")
+}
+
+// A link put where a file was is not the file, even when it names it, and a
+// FIFO must be refused before an open that would never return.
+func TestVerificationRefusesAReplacementWithoutOpeningIt(t *testing.T) {
+	replacements := map[string]func(t *testing.T, absolute string){
+		"link to the original": func(t *testing.T, absolute string) {
+			require.NoError(t, os.Rename(absolute, absolute+".old"))
+			require.NoError(t, os.Symlink("a.json.old", absolute))
+		},
+	}
+	for name, replace := range replacements {
+		t.Run(name, func(t *testing.T) {
+			root := exportProject(t)
+			writeExportFile(t, root, "data/a.json", "{}")
+			inventory, err := LoadExportInventory(root)
+			require.NoError(t, err)
+			replace(t, filepath.Join(root, "data", "a.json"))
+			require.ErrorContains(t, inventory.VerifyFile("data/a.json"), "read data/a.json: changed during the scan")
+			_, err = inventory.ContentDigest("data/a.json")
+			require.ErrorContains(t, err, "read data/a.json: changed during the scan")
+		})
+	}
+}
+
+func TestExportInventoryLabelsAnUnparseableManifest(t *testing.T) {
+	root := exportProject(t)
+	writeExportFile(t, root, ManifestFileName, "[application\n")
+	_, err := LoadExportInventory(root)
+	labelled, ok := failure.Of(err)
+	require.True(t, ok)
+	assert.Equal(t, failure.ProjectLoad, labelled.Kind)
+	assert.Equal(t, ManifestFileName, labelled.Path)
 }
 
 func TestExportInventoryDoesNotResolveALinkGodotWouldNotEnter(t *testing.T) {

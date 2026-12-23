@@ -14,6 +14,8 @@ import (
 
 	"github.com/cafecito-games/gdparser/configfile"
 	configast "github.com/cafecito-games/gdparser/configfile/ast"
+
+	"github.com/cafecito-games/gdkit/internal/failure"
 )
 
 // PresetsFileName is the file Godot's editor keeps its export presets in.
@@ -204,7 +206,7 @@ func hiddenName(logical string) bool {
 
 // markerExists reports whether a directory entry named like one of Godot's
 // skip markers is one. Godot asks whether a file exists at the path, which
-// follows a link and is false for a directory, so a name alone settles
+// follows a link and is true only for a regular file, so a name alone settles
 // nothing: a link has to be resolved, and one that cannot be is an error
 // rather than a guess, because guessing it present would hide a whole subtree
 // from the audit and guessing it absent would audit one Godot may skip.
@@ -219,7 +221,7 @@ func markerExists(directory, logical string, entry fs.DirEntry) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("resolve symlink %s/%s: %w", logical, entry.Name(), pathless(err))
 	}
-	return !target.IsDir(), nil
+	return target.Mode().IsRegular(), nil
 }
 
 // visibleDataDirectory returns the root-relative directory Godot keeps its
@@ -229,20 +231,28 @@ func markerExists(directory, logical string, entry fs.DirEntry) (bool, error) {
 func visibleDataDirectory(manifest []byte) (string, error) {
 	file, err := configfile.ParseFile(ManifestFileName, manifest)
 	if err != nil {
-		return "", fmt.Errorf("parse %s: %w", ManifestFileName, err)
+		return "", failure.WrapPath(failure.ProjectLoad, ManifestFileName,
+			fmt.Errorf("parse %s: %w", ManifestFileName, err))
 	}
+	// Godot names a setting by its section and key joined with a slash, and a
+	// key written before any section is already the full name, so the same
+	// setting has more than one spelling in the file.
+	const setting = "application/config/use_hidden_project_data_directory"
 	visible := false
-	for _, section := range file.Sections {
-		if section == nil || section.Name != "application" {
-			continue
-		}
-		for _, statement := range section.Statements {
+	read := func(prefix string, statements []configast.Statement) {
+		for _, statement := range statements {
 			assignment, ok := statement.(*configast.Assignment)
-			if !ok || assignment.Key != "config/use_hidden_project_data_directory" {
+			if !ok || prefix+assignment.Key != setting {
 				continue
 			}
 			literal, isBool := assignment.Value.(*configast.BoolLiteral)
 			visible = isBool && !literal.Value
+		}
+	}
+	read("", file.Preamble)
+	for _, section := range file.Sections {
+		if section != nil {
+			read(section.Name+"/", section.Statements)
 		}
 	}
 	if visible {
@@ -299,7 +309,11 @@ func (i *ExportInventory) ContentDigest(logical string) ([sha256.Size]byte, erro
 	if i.hooks.beforeFileRead != nil {
 		i.hooks.beforeFileRead(logical)
 	}
-	handle, err := os.Open(filepath.Join(i.root, filepath.FromSlash(logical)))
+	absolute := filepath.Join(i.root, filepath.FromSlash(logical))
+	if err := unchangedLeaf(absolute, logical, recorded); err != nil {
+		return digest, err
+	}
+	handle, err := os.Open(absolute)
 	if err != nil {
 		return digest, fmt.Errorf("read %s: %w", logical, pathless(err))
 	}
@@ -329,6 +343,22 @@ func (i *ExportInventory) ContentDigest(logical string) ([sha256.Size]byte, erro
 	return digest, nil
 }
 
+// unchangedLeaf checks the path itself, without following it and before
+// anything opens it. Opening first would follow a link put in the file's place
+// — which the walk would have skipped, yet which passes every later comparison
+// when it names the original file — and would block forever on a FIFO with no
+// writer.
+func unchangedLeaf(absolute, logical string, recorded fs.FileInfo) error {
+	current, err := os.Lstat(absolute)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", logical, pathless(err))
+	}
+	if !sameEvidence(recorded, current) {
+		return fmt.Errorf("read %s: changed during the scan", logical)
+	}
+	return nil
+}
+
 func sameEvidence(recorded, current fs.FileInfo) bool {
 	return current.Mode().IsRegular() &&
 		os.SameFile(recorded, current) &&
@@ -350,6 +380,9 @@ func (i *ExportInventory) VerifyFile(logical string) error {
 }
 
 func verifyEvidence(absolute, logical string, recorded fs.FileInfo) error {
+	if err := unchangedLeaf(absolute, logical, recorded); err != nil {
+		return err
+	}
 	handle, err := os.Open(absolute)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", logical, pathless(err))
