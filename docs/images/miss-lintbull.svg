@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 -8 580 572" role="img" aria-labelledby="title description">
+  <title id="title">Miss Lintbull, the gdkit mascot</title>
+  <desc id="description">A towering cartoon headmistress with a tight bun, a belted khaki tunic and a whistle, holding a riding crop and glaring down at a frightened .gd script file.</desc>
+  <defs>
+    <clipPath id="badge"><circle cx="320" cy="280" r="262"/></clipPath>
+    <!-- A white edge keeps the dark outlines visible on a dark page. -->
+    <filter id="sticker" x="-5%" y="-5%" width="110%" height="110%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="spread"/>
+      <feFlood flood-color="#ffffff"/>
+      <feComposite in2="spread" operator="in" result="edge"/>
+      <feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#sticker)">
+
+  <circle cx="320" cy="280" r="270" fill="#1f3347"/>
+  <circle cx="320" cy="280" r="262" fill="#478cbf"/>
+  <g clip-path="url(#badge)">
+    <path d="M320 250 L-60 60 L-60 190 Z M320 250 L60 -80 L200 -80 Z M320 250 L300 -80 L420 -80 Z M320 250 L560 -80 L700 30 Z M320 250 L720 140 L720 270 Z M320 250 L-60 300 L-60 420 Z" fill="#5c9bca"/>
+    <rect x="0" y="486" width="640" height="90" fill="#2d4a63"/>
+    <rect x="0" y="486" width="640" height="7" fill="#1f3347"/>
+  </g>
+
+  <g stroke="#1b2530" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Legs and boots -->
+    <path d="M218 424 L212 492 L276 492 L280 424 Z" fill="#e9dcc3"/>
+    <path d="M304 424 L308 492 L372 492 L366 424 Z" fill="#e9dcc3"/>
+    <path d="M208 462 L204 514 Q180 518 178 534 L280 534 L280 462 Z" fill="#4a2f25"/>
+    <path d="M304 462 L304 534 L406 534 Q404 518 380 514 L376 462 Z" fill="#4a2f25"/>
+
+    <!-- Arm planted on the hip -->
+    <path d="M176 240 Q96 268 88 334 Q90 372 180 386 L194 346 Q146 336 146 326 Q156 300 204 290 Z" fill="#9a8a5c"/>
+    <path d="M176 346 Q206 340 212 360 Q210 386 178 388 Q160 368 176 346 Z" fill="#efb798"/>
+
+    <!-- Tunic -->
+    <path d="M192 222 Q292 192 392 222 Q428 252 416 330 L424 440 Q292 470 160 440 L168 330 Q156 252 192 222 Z" fill="#b3a26d"/>
+    <path d="M292 226 L292 450" fill="none" stroke-width="5"/>
+    <path d="M196 268 L262 268 L262 306 Q229 318 196 306 Z M322 268 L388 268 L388 306 Q355 318 322 306 Z" fill="#a39260" stroke-width="5"/>
+    <path d="M194 268 L264 268 L264 282 L229 290 L194 282 Z M320 268 L390 268 L390 282 L355 290 L320 282 Z" fill="#b3a26d" stroke-width="5"/>
+
+    <!-- Belt -->
+    <path d="M166 344 Q292 370 418 344 L420 384 Q292 410 164 384 Z" fill="#4a2f25"/>
+    <rect x="260" y="350" width="64" height="50" rx="6" fill="#e8b93c"/>
+    <rect x="276" y="364" width="32" height="22" rx="3" fill="#4a2f25" stroke-width="5"/>
+
+    <!-- Collar -->
+    <path d="M238 206 L292 250 L346 206 L364 232 L316 268 L292 250 L268 268 L220 232 Z" fill="#c9b981"/>
+
+    <!-- Bun -->
+    <path d="M262 42 Q264 8 294 8 Q324 8 326 42 Z" fill="#5b3a29"/>
+    <path d="M276 34 Q282 18 300 18" fill="none" stroke="#83583f" stroke-width="5"/>
+
+    <!-- Head -->
+    <path d="M206 118 Q202 46 294 42 Q386 46 382 118 L386 172 Q380 226 294 232 Q208 226 202 172 Z" fill="#f3c2a4"/>
+    <path d="M206 128 Q180 122 184 146 Q188 168 206 164 Z M382 128 Q408 122 404 146 Q400 168 382 164 Z" fill="#f3c2a4"/>
+
+    <!-- Hair, scraped back -->
+    <path d="M204 122 Q194 38 294 34 Q394 38 384 122 Q374 86 338 78 Q294 70 250 78 Q214 86 204 122 Z" fill="#5b3a29"/>
+    <path d="M232 76 Q256 50 286 44 M356 76 Q332 50 302 44" fill="none" stroke="#83583f" stroke-width="4"/>
+  </g>
+
+  <!-- Face -->
+  <g stroke="#1b2530" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="256" cy="136" rx="22" ry="17" fill="#ffffff" stroke-width="5"/>
+    <ellipse cx="334" cy="136" rx="22" ry="17" fill="#ffffff" stroke-width="5"/>
+    <circle cx="265" cy="141" r="7" fill="#1b2530" stroke="none"/>
+    <circle cx="343" cy="141" r="7" fill="#1b2530" stroke="none"/>
+    <path d="M222 104 L284 126 L282 138 L222 120 Z M368 100 L306 126 L308 138 L368 116 Z" fill="#5b3a29" stroke-width="4"/>
+    <path d="M290 108 L292 120 M300 108 L298 120" fill="none" stroke-width="4"/>
+    <path d="M294 140 Q280 166 286 172 Q298 180 310 170" fill="none" stroke-width="5"/>
+    <path d="M254 202 Q296 180 340 200" fill="none" stroke-width="7"/>
+    <path d="M246 208 L254 202 M348 208 L340 200" fill="none" stroke-width="5"/>
+    <path d="M282 216 Q296 211 310 216" fill="none" stroke-width="4"/>
+    <path d="M238 162 Q248 168 262 164 M328 164 Q342 168 352 162" fill="none" stroke="#d3957a" stroke-width="4"/>
+  </g>
+  <g fill="#e58f78" opacity="0.6">
+    <ellipse cx="230" cy="180" rx="16" ry="10"/>
+    <ellipse cx="360" cy="180" rx="16" ry="10"/>
+  </g>
+
+  <!-- Whistle -->
+  <path d="M250 244 Q262 300 288 306 M334 244 Q322 300 298 306" fill="none" stroke="#c8443c" stroke-width="5"/>
+  <g stroke="#1b2530" stroke-width="5" stroke-linejoin="round">
+    <path d="M276 304 L318 304 L318 318 L304 318 Q304 336 288 336 Q272 336 272 320 Z" fill="#dfe6ec"/>
+    <circle cx="288" cy="320" r="5" fill="#1b2530" stroke="none"/>
+  </g>
+
+  <!-- Raised arm and riding crop -->
+  <g stroke="#1b2530" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M462 190 L556 62" fill="none" stroke-width="13"/>
+    <path d="M462 190 L556 62" fill="none" stroke="#7a4b35" stroke-width="5"/>
+    <path d="M548 56 L566 34 Q584 36 582 54 L564 74 Z" fill="#4a2f25"/>
+    <path d="M396 226 Q446 262 452 214 L490 224 Q490 322 412 312 Z" fill="#9a8a5c"/>
+    <path d="M444 184 Q440 160 466 162 Q498 166 496 194 Q494 224 466 222 Q444 218 444 184 Z" fill="#efb798"/>
+    <path d="M462 180 L490 186 M460 196 L488 202" fill="none" stroke-width="4"/>
+  </g>
+
+  <!-- The offending script -->
+  <g transform="rotate(7 500 440)">
+    <g stroke="#1b2530" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M476 506 L474 530 L462 532 M520 506 L522 526 L534 526" fill="none"/>
+      <path d="M446 452 Q428 436 440 420 M552 452 Q570 436 558 420" fill="none"/>
+      <path d="M446 372 L524 372 L552 400 L552 506 L446 506 Z" fill="#ffffff"/>
+      <path d="M524 372 L524 400 L552 400 Z" fill="#cfe0ee"/>
+    </g>
+    <path d="M462 394 H506" stroke="#c8443c" stroke-width="5" stroke-linecap="round" stroke-dasharray="9 7"/>
+    <g stroke="#1b2530" stroke-width="4">
+      <circle cx="482" cy="428" r="12" fill="#ffffff"/>
+      <circle cx="516" cy="428" r="12" fill="#ffffff"/>
+    </g>
+    <circle cx="479" cy="423" r="4.5" fill="#1b2530"/>
+    <circle cx="513" cy="423" r="4.5" fill="#1b2530"/>
+    <path d="M484 456 Q491 448 498 455 Q505 462 512 453" fill="none" stroke="#1b2530" stroke-width="4" stroke-linecap="round"/>
+    <path d="M572 356 Q560 376 572 382 Q584 376 572 356 Z" fill="#9fd4f5" stroke="#1b2530" stroke-width="3"/>
+    <!-- ".gd" is drawn as paths so it renders without a font -->
+    <g fill="none" stroke="#478cbf" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M472 488 h0.1"/>
+      <circle cx="491" cy="481" r="7"/>
+      <path d="M498 474 V492 Q497 499 486 497"/>
+      <circle cx="516" cy="481" r="7"/>
+      <path d="M523 466 V488"/>
+    </g>
+  </g>
+  </g>
+</svg>
