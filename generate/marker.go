@@ -47,7 +47,7 @@ func MatchGenerate(line string) ([]string, error) {
 		return nil, fmt.Errorf("gdkit:generate names no generator")
 	}
 	names := []string{}
-	for _, item := range strings.Split(list, ",") {
+	for item := range strings.SplitSeq(list, ",") {
 		name := strings.TrimSpace(item)
 		if name == "" {
 			return nil, fmt.Errorf("gdkit:generate has an empty generator name")

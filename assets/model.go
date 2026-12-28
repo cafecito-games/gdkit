@@ -14,6 +14,8 @@
 // its own, and the tool has no write subcommand. Its output is a review list.
 package assets
 
+import "slices"
+
 // The rule names, which are a public contract: they appear in JSON output, in
 // the severity map of a project's config, and in --disable. Renaming one
 // breaks every project that referenced it.
@@ -39,12 +41,7 @@ var Rules = []string{RuleUnreferenced, RuleUnreachable, RuleDynamic, RuleMissing
 
 // IsRule reports a known rule name.
 func IsRule(name string) bool {
-	for _, rule := range Rules {
-		if rule == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(Rules, name)
 }
 
 // Severity is how a finding affects the exit code.

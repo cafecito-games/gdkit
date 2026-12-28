@@ -41,7 +41,7 @@ func (r *countingReader) Read(p []byte) (int, error) {
 	if len(p) < 8 {
 		return 0, io.ErrShortBuffer
 	}
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		p[i] = byte(r.next >> (8 * i))
 	}
 	r.next++

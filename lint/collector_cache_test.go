@@ -71,7 +71,7 @@ func do_thing(bad_arg):
 func benchmarkScript(b *testing.B) *project.Script {
 	var source strings.Builder
 	source.WriteString("extends Node\nclass_name Bench\n\n")
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		fmt.Fprintf(&source, "func method_%d(arg_%d):\n\tvar local_%d = %d\n\treturn local_%d\n\n", i, i, i, i, i)
 	}
 	return parsedScript(b, source.String())

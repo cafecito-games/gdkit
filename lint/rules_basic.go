@@ -409,7 +409,7 @@ func bareNodePathNames(path string) []string {
 		return nil
 	}
 	var names []string
-	for _, segment := range strings.Split(path, "/") {
+	for segment := range strings.SplitSeq(path, "/") {
 		if name := strings.TrimPrefix(segment, "%"); name != "" {
 			names = append(names, name)
 		}

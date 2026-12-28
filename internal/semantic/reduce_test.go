@@ -217,7 +217,7 @@ func run(text: String):
 	problems := make(chan string, readers)
 	var done sync.WaitGroup
 	done.Add(readers)
-	for reader := 0; reader < readers; reader++ {
+	for range readers {
 		go func() {
 			defer done.Done()
 			<-start
@@ -467,7 +467,7 @@ func TestAnalyzerKeepsBuiltinConstructorCapabilityEngineAndSnapshotBound(t *test
 	got := analyzer.TypeOf(call.Callee)
 	require.Equal(t, KindUnknown, got.Kind())
 	require.NotEmpty(t, got.Reason())
-	for attempt := 0; attempt < 2; attempt++ {
+	for range 2 {
 		got = analyzer.TypeOf(call)
 		require.True(t, got.Equal(want))
 	}
@@ -665,7 +665,7 @@ func TestAnalyzerResolvesLanguageSpecialResourcesAndMetaMembers(t *testing.T) {
 	cacheSource := &resourceTestSources{memorySources: base, resolutions: source.resolutions}
 	cacheAnalyzer := NewAnalyzer(cacheSource, reducerTestEngine(t))
 	cacheExpression := reducerVariableValue(t, file, "script")
-	for attempt := 0; attempt < 2; attempt++ {
+	for range 2 {
 		got := cacheAnalyzer.TypeOf(cacheExpression)
 		require.True(t, got.Equal(Class("actors/enemy.gd", nil, true)))
 	}
@@ -751,7 +751,7 @@ func TestAnalyzerKeepsNamedEnumProvenanceSnapshotAndCacheBound(t *testing.T) {
 	analyzer := NewAnalyzer(source, reducerTestEngine(t))
 	got := analyzer.TypeOf(enumObject)
 	require.True(t, got.Equal(Dictionary(nil, nil)))
-	for attempt := 0; attempt < 2; attempt++ {
+	for range 2 {
 		got = analyzer.TypeOf(selected)
 		require.True(t, got.Equal(want))
 	}
@@ -829,7 +829,7 @@ func TestAnalyzerKeepsNamedEnumProvenanceSnapshotAndCacheBound(t *testing.T) {
 	problems := make(chan string, readers)
 	var done sync.WaitGroup
 	done.Add(readers)
-	for reader := 0; reader < readers; reader++ {
+	for range readers {
 		go func() {
 			defer done.Done()
 			<-start
@@ -1000,10 +1000,10 @@ func TestAnalyzerIsSnapshotBoundCachesCompletedResultsAndTerminatesCycles(t *tes
 	problems := make(chan string, readers)
 	var done sync.WaitGroup
 	done.Add(readers)
-	for reader := 0; reader < readers; reader++ {
+	for range readers {
 		go func() {
 			defer done.Done()
-			for attempt := 0; attempt < readsPerReader; attempt++ {
+			for range readsPerReader {
 				if got := analyzer.TypeOf(expression); !got.Equal(Builtin("int")) {
 					problems <- got.String()
 					return
@@ -1022,7 +1022,7 @@ func TestAnalyzerIsSnapshotBoundCachesCompletedResultsAndTerminatesCycles(t *tes
 	problems = make(chan string, readers)
 	done = sync.WaitGroup{}
 	done.Add(readers)
-	for reader := 0; reader < readers; reader++ {
+	for range readers {
 		go func() {
 			defer done.Done()
 			<-start

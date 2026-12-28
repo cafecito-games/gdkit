@@ -17,7 +17,7 @@ func designConfig(maxReturns, maxPublicMethods, arguments int) Config {
 
 func repeatedFunctions(prefix string, count int, indent string) string {
 	var source strings.Builder
-	for index := 0; index < count; index++ {
+	for index := range count {
 		source.WriteString(indent + "func " + prefix + string(rune('a'+index)) + "(): pass\n")
 	}
 	return source.String()

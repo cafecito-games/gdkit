@@ -2,6 +2,7 @@ package lint
 
 import (
 	"fmt"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/cafecito-games/gdparser/ast"
@@ -278,10 +279,5 @@ func (c *nameCollector) isParenthesized(declaration *ast.VariableDeclaration, va
 	if from <= 0 || to > len(source) || from > to {
 		return false
 	}
-	for _, character := range source[from:to] {
-		if character == '(' {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(source[from:to], '(')
 }

@@ -352,10 +352,10 @@ func TestNarrowingCacheViewsAreImmutableAndSnapshotBound(t *testing.T) {
 	problems := make(chan string, readers)
 	var done sync.WaitGroup
 	done.Add(readers)
-	for reader := 0; reader < readers; reader++ {
+	for range readers {
 		go func() {
 			defer done.Done()
-			for attempt := 0; attempt < readsPerReader; attempt++ {
+			for range readsPerReader {
 				if got := analyzer.TypeOf(narrowed); !got.Equal(engine.Class("Sprite2D")) {
 					problems <- "narrowed: " + got.String()
 					return

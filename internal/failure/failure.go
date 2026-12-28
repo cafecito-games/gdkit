@@ -94,8 +94,7 @@ func WrapKey(kind, path, key string, err error) error {
 // none falls back to the kind that fits its own call site, so every failure
 // reports a kind even where the detecting package does not label one yet.
 func Of(err error) (*Error, bool) {
-	var labelled *Error
-	if errors.As(err, &labelled) {
+	if labelled, ok := errors.AsType[*Error](err); ok {
 		return labelled, true
 	}
 	return nil, false

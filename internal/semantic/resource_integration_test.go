@@ -82,7 +82,7 @@ func TestResourceReductionUsesRealProjectAndEngineProducers(t *testing.T) {
 	var done sync.WaitGroup
 	done.Add(readers)
 	expression := resourceVariableValue(t, file, "script_uid")
-	for reader := 0; reader < readers; reader++ {
+	for range readers {
 		go func() {
 			defer done.Done()
 			<-start

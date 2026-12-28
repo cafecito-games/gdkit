@@ -2,6 +2,7 @@ package semantic
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"sort"
 	"strings"
@@ -577,9 +578,7 @@ func (i *ScopeIndex) copyScope(scope *Scope) *Scope {
 	}
 	i.nextScope++
 	bindings := make(map[string]scopeEntry, len(scope.bindings)+1)
-	for name, entry := range scope.bindings {
-		bindings[name] = entry
-	}
+	maps.Copy(bindings, scope.bindings)
 	return &Scope{
 		index:    i,
 		id:       ScopeID{index: i, ordinal: i.nextScope},
@@ -730,7 +729,7 @@ func isNilNode(node ast.Node) bool {
 	}
 	value := reflect.ValueOf(node)
 	switch value.Kind() {
-	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
 		return value.IsNil()
 	default:
 		return false
@@ -1355,11 +1354,10 @@ func (i *ScopeIndex) enclosingClassIDs(classID string) ([]string, string) {
 			walk(class.ParentID)
 		}
 		if problem == "" && class.Inner {
-			cut := strings.LastIndexByte(class.ID, '#')
-			if cut < 0 {
+			outer, _, ok := strings.CutLast(class.ID, "#")
+			if !ok {
 				problem = fmt.Sprintf("inner class %q has no enclosing class identity", class.ID)
 			} else {
-				outer := class.ID[:cut]
 				if !emitted[outer] {
 					emitted[outer] = true
 					outers = append(outers, outer)

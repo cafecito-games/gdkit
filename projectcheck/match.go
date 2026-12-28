@@ -28,7 +28,7 @@ func stripEdges(value string) string {
 // surrounding whitespace trimmed and empty entries dropped.
 func compileFilters(list string) filters {
 	var compiled filters
-	for _, entry := range strings.Split(list, ",") {
+	for entry := range strings.SplitSeq(list, ",") {
 		entry = stripEdges(entry)
 		if entry == "" {
 			continue

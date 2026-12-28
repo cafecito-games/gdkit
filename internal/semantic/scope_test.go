@@ -1057,10 +1057,10 @@ func TestScopesAreDeterministicImmutableConcurrentAndSnapshotBound(t *testing.T)
 	}
 	var readersDone sync.WaitGroup
 	readersDone.Add(readers)
-	for reader := 0; reader < readers; reader++ {
+	for range readers {
 		go func() {
 			defer readersDone.Done()
-			for attempt := 0; attempt < readsPerReader; attempt++ {
+			for range readsPerReader {
 				for _, lookup := range lookups {
 					result := firstScopes.Resolve(lookup.identifier)
 					binding, found := result.Binding()

@@ -356,8 +356,8 @@ func literalText(expression ast.Expression) (string, bool) {
 // resolveScriptPath turns a res:// or relative script reference into a
 // project-relative path.
 func resolveScriptPath(from, target string) string {
-	if strings.HasPrefix(target, "res://") {
-		return strings.TrimPrefix(target, "res://")
+	if projectPath, ok := strings.CutPrefix(target, "res://"); ok {
+		return projectPath
 	}
 	directory := path.Dir(from)
 	if directory == "." {

@@ -195,10 +195,7 @@ func (maxLineLengthRule) Check(context *Context, script *project.Script) []Diagn
 	if limit <= 0 {
 		return nil
 	}
-	tabWidth := context.Config.TabCharacters
-	if tabWidth < 0 {
-		tabWidth = 0
-	}
+	tabWidth := max(context.Config.TabCharacters, 0)
 	// Lexing cannot fail here, because the linter runs no rule over a script
 	// that did not parse. If it ever did, no atom is irreducible and every
 	// long line is reported, which is the plain width measurement.

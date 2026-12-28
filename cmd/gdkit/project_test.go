@@ -309,7 +309,7 @@ func TestProjectCheckGodotExport(t *testing.T) {
 		require.NotContains(t, string(output), "PACK_FAILED")
 		require.Contains(t, string(output), "PACK_LISTED")
 		var entries []string
-		for _, line := range strings.Split(string(output), "\n") {
+		for line := range strings.SplitSeq(string(output), "\n") {
 			entry, ok := strings.CutPrefix(strings.TrimSpace(line), "ENTRY res://")
 			// The viewer's own two files and Godot's generated project data
 			// are in every listing and are not project resources.

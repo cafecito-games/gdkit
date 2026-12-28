@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -244,9 +245,7 @@ func (c Config) validate() (*compiledConfig, error) {
 		}
 		compiled.extensions[strings.ToLower(extension)] = true
 	}
-	for rule, severity := range defaultSeverity {
-		compiled.severity[rule] = severity
-	}
+	maps.Copy(compiled.severity, defaultSeverity)
 	for _, rule := range sortedKeys(c.Severity) {
 		if !IsRule(rule) {
 			return nil, fmt.Errorf("severity names unknown rule %q", rule)

@@ -377,7 +377,7 @@ func runLintCheck(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return reportFailure(stderr, outputFormat, failure.ConfigInvalid, err)
 	}
-	for _, name := range strings.Split(*disable, ",") {
+	for name := range strings.SplitSeq(*disable, ",") {
 		name = strings.TrimSpace(name)
 		if name == "" {
 			continue
@@ -388,7 +388,7 @@ func runLintCheck(args []string, stdout, stderr io.Writer) int {
 		}
 		config.Disable = append(config.Disable, name)
 	}
-	for _, name := range strings.Split(*enable, ",") {
+	for name := range strings.SplitSeq(*enable, ",") {
 		name = strings.TrimSpace(name)
 		if name == "" {
 			continue

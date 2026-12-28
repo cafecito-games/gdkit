@@ -2,6 +2,7 @@
 package semanticsource
 
 import (
+	"maps"
 	"path"
 	"sort"
 	"strings"
@@ -113,8 +114,8 @@ func (s *Snapshot) ResolvePath(from, target string) (string, bool) {
 		if resolved == "" {
 			return "", false
 		}
-	} else if strings.HasPrefix(target, "res://") {
-		resolved = path.Clean(strings.TrimPrefix(target, "res://"))
+	} else if projectPath, ok := strings.CutPrefix(target, "res://"); ok {
+		resolved = path.Clean(projectPath)
 	} else {
 		resolved = path.Clean(path.Join(path.Dir(from), target))
 	}
@@ -252,8 +253,6 @@ func (s *Snapshot) ParseFailures() []string { return append([]string(nil), s.fai
 
 func clone(values map[string]string) map[string]string {
 	result := make(map[string]string, len(values))
-	for key, value := range values {
-		result[key] = value
-	}
+	maps.Copy(result, values)
 	return result
 }

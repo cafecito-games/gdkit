@@ -2,6 +2,7 @@ package semantic
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -435,9 +436,7 @@ func interfaceIndexSnapshot(source *Index) *Index {
 	for id, children := range source.Children {
 		snapshot.Children[id] = append([]string(nil), children...)
 	}
-	for id, inCycle := range source.InCycle {
-		snapshot.InCycle[id] = inCycle
-	}
+	maps.Copy(snapshot.InCycle, source.InCycle)
 	for name, class := range source.byClassName {
 		if class != nil {
 			snapshot.byClassName[name] = snapshot.Classes[class.ID]
@@ -1451,7 +1450,7 @@ func (s *InterfaceSet) resolveUserType(classID string, parts []string) (Type, ty
 }
 
 func (s *InterfaceSet) resolveScopedUserType(classID string, parts []string) (Type, typeResolution, string) {
-	for scope := classID; scope != ""; {
+	for scope, enclosed := classID, true; enclosed && scope != ""; scope, _, enclosed = strings.CutLast(scope, "#") {
 		seen := map[string]bool{}
 		for current := scope; current != "" && !seen[current]; {
 			seen[current] = true
@@ -1479,11 +1478,6 @@ func (s *InterfaceSet) resolveScopedUserType(classID string, parts []string) (Ty
 			}
 			current = class.ParentID
 		}
-		cut := strings.LastIndexByte(scope, '#')
-		if cut < 0 {
-			break
-		}
-		scope = scope[:cut]
 	}
 	return Type{}, typeNotFound, ""
 }

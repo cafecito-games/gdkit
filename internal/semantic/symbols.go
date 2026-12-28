@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -316,9 +317,7 @@ func (a *Analyzer) collectAnnotationSymbolGroups(classID string, node annotation
 	case KindSignal:
 		addGroup("Signal")
 	case KindEnum:
-		if cut := strings.LastIndexByte(resolved.Name(), '.'); cut > 0 {
-			ownerID := resolved.Name()[:cut]
-			enumName := resolved.Name()[cut+1:]
+		if ownerID, enumName, ok := strings.CutLast(resolved.Name(), "."); ok && ownerID != "" {
 			var group []string
 			group = appendUnique(group, a.ownerPrefixedNames(ownerID, "", enumName)...)
 			group = appendUnique(group, a.classAndEnclosingGlobalNames(ownerID)...)
@@ -495,13 +494,8 @@ func (a *Analyzer) ownerPrefixedNames(classID, engineOwner, suffix string) []str
 
 func (a *Analyzer) classAndEnclosingGlobalNames(classID string) []string {
 	var out []string
-	for current := classID; current != ""; {
+	for current, enclosed := classID, true; enclosed && current != ""; current, _, enclosed = strings.CutLast(current, "#") {
 		out = appendUnique(out, a.classGlobalNames(current)...)
-		cut := strings.LastIndexByte(current, '#')
-		if cut < 0 {
-			break
-		}
-		current = current[:cut]
 	}
 	return out
 }
@@ -601,13 +595,7 @@ func appendUnique(list []string, values ...string) []string {
 		if value == "" {
 			continue
 		}
-		exists := false
-		for _, existing := range list {
-			if existing == value {
-				exists = true
-				break
-			}
-		}
+		exists := slices.Contains(list, value)
 		if !exists {
 			list = append(list, value)
 		}

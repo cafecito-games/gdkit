@@ -120,7 +120,7 @@ func finalizeReducerCorpusReceipt(receipt *reducerCorpusReceipt, reasons map[str
 
 func TestReducerCorpusReceiptKeepsNamedEnumReasonOutsideTopTen(t *testing.T) {
 	reasons := map[string]int{namedEnumMemberAbsentReason: 5436}
-	for index := 0; index < 11; index++ {
+	for index := range 11 {
 		reasons[fmt.Sprintf("larger reason %02d", index)] = 6000 - index
 	}
 	receipt := reducerCorpusReceipt{}
@@ -134,7 +134,7 @@ func TestReducerCorpusReceiptKeepsNamedEnumReasonOutsideTopTen(t *testing.T) {
 
 func TestReducerCorpusReceiptKeepsStringReasonOutsideTopTen(t *testing.T) {
 	reasons := map[string]int{stringReceiverNotSubscriptableReason: 7}
-	for index := 0; index < 11; index++ {
+	for index := range 11 {
 		reasons[fmt.Sprintf("larger reason %02d", index)] = 100 - index
 	}
 	receipt := reducerCorpusReceipt{}
@@ -152,7 +152,7 @@ func TestReducerCorpusReceiptKeepsBuiltinConstructorReasonsOutsideTopTen(t *test
 		vector3iNoClassObjectReason: 2807,
 		vector2NoClassObjectReason:  2487,
 	}
-	for index := 0; index < 11; index++ {
+	for index := range 11 {
 		reasons[fmt.Sprintf("larger reason %02d", index)] = 6000 - index
 	}
 	receipt := reducerCorpusReceipt{}
