@@ -163,7 +163,7 @@ func TestInitFailuresStayProse(t *testing.T) {
 }
 
 // An unknown command is rejected before any --format is parsed, so it cannot be
-// enveloped. The README says so rather than promising every exit-2 path.
+// enveloped. docs/ci.md says so rather than promising every exit-2 path.
 func TestUnknownCommandStaysProse(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := run([]string{"bogus", "--format", "json"}, &stdout, &stderr)

@@ -33,7 +33,7 @@ reviewed provenance change:
    back to another minor.
 4. Update the provenance constants and deterministic-regeneration assertions in
    `../schema_test.go`.
-5. Update this file, the root `README.md`, and the refresh command/provenance
+5. Update this file, `docs/development.md`, and the refresh command/provenance
    guidance in `CLAUDE.md` together.
 6. Run the focused engine-schema tests, the full race suite, and the GoReleaser
    snapshot/archive-attribution checks before committing the artifact.

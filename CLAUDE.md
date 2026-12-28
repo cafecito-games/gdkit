@@ -467,7 +467,7 @@ the default branch.
 A rule may **ship inert**: if it implements `lint.PendingRule` it does not run
 until a project names it in `enable` or sets `enable_new_rules`. This exists so
 an upgrade cannot change what an existing project reports on unchanged
-configuration, which is also what makes the README's "a release may become
+configuration, which is also what makes `docs/ci.md`'s "a release may become
 stricter" promise safe. `disable` wins over `enable`, and `enable` deliberately
 accepts any known rule name rather than only an inert one, so a config that
 opted in keeps working after the rule graduates to running by default.
@@ -552,7 +552,7 @@ path/line/column/rule so JSON output is diffable and usable for CI annotations.
 ### Key invariants
 
 - **No regex over source text.** Dependencies come only from the parsed AST. The
-  README promises comments and strings cannot create edges, and
+  README and `docs/arch.md` promise comments and strings cannot create edges, and
   `TestAnalyzerIndexesReferencesAndIgnoresCommentsAndStrings` guards it.
 - **Shadowing is resolved before edges are added.** `collectShadows` precomputes
   `(name, span)` ranges for locals, parameters, and member declarations;
@@ -671,9 +671,12 @@ because that list is what tells the caller the state the project is in.
 
 ## Conventions
 
+- `README.md` is the overview; each tool's reference lives in `docs/<tool>.md`,
+  shared CI and version-pinning guidance in `docs/ci.md`, and contributor and
+  release notes in `docs/development.md`.
 - Tests build throwaway Godot projects with `writeProject(t, t.TempDir(), …)` and run
   `analyzeDefault`, asserting on diagnostic rule names and edges rather than on
   formatted text. New checks belong in that style.
 - Adding a check means: emit the `Diagnostic` with a stable `Rule`, `Symbol`, and
-  `Target` (the allowlist matches on all three), and document it in the README's
+  `Target` (the allowlist matches on all three), and document it in `docs/arch.md`'s
   `arch check` list.

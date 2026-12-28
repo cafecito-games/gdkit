@@ -46,6 +46,9 @@ archives:
       - README*
       - changelog*
       - CHANGELOG*
+      # The README links to these by relative path.
+      - docs/*.md
+      - docs/images/*
       - src: internal/semantic/engineschema/data/GODOT_LICENSE.txt
         strip_parent: true
 
