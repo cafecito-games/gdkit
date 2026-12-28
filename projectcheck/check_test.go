@@ -233,8 +233,8 @@ func TestOrdinaryJSONNamingAnABIPathIsNotSwiftMetadata(t *testing.T) {
 func TestSwiftSuggestionIsOfferedOnlyWhenItRemovesExactlyTheFindings(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, map[string]string{
-		"project.godot":                             "config_version=5\n",
-		"export_presets.cfg":                        presetsDocument(presetFixture{name: "Linux"}),
+		"project.godot":      "config_version=5\n",
+		"export_presets.cfg": presetsDocument(presetFixture{name: "Linux"}),
 		"addons/E/Modules/E.swiftmodule/x.abi.json": "{}\n",
 		// Every candidate exclusion also reaches this file, which is not
 		// compiler output and may well be loaded.

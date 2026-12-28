@@ -2101,7 +2101,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
       - run: go install github.com/cafecito-games/gdkit/cmd/gdkit@v0.4.0
 
       - run: gdkit arch check .
@@ -2486,8 +2486,8 @@ SHA-256
 `d0e4c08c03b165156dabe6bfb6a906baf0069189f62035341230a246c86d6986`.
 The canonical schema digest is
 `7f78a5c8436cc33f38e1491c8e33c6885f49b71c7cde92cd528b95be70285fc6`;
-the committed gzip is 206,658 bytes with SHA-256
-`49363e14e1f8d5f0c82d0ebf89fcb97911d7acb0ae6f0c583e94311ac75bf6a2`.
+the committed gzip is 205,674 bytes with SHA-256
+`744499dec682532992ea4fc6511a3b463c479385bfbe638f645574a85fb1613e`.
 
 Regenerate from a separately verified official dump with:
 

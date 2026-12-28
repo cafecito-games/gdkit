@@ -33,7 +33,7 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.event.repository.default_branch || github.ref }}
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
           cache: true
       - run: go test -race ./...
       - run: go vet ./...
