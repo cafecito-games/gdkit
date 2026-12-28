@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"maps"
 	"path"
 	"sort"
 	"strings"
@@ -456,7 +457,7 @@ func (c *ClassDecl) unresolved(cause string) {
 }
 
 func (i *Index) preloadAlias(class *ClassDecl, name string) (PreloadAlias, bool) {
-	for scope := class.ID; scope != ""; {
+	for scope, enclosed := class.ID, true; enclosed && scope != ""; scope, _, enclosed = strings.CutLast(scope, "#") {
 		if owner := i.Classes[scope]; owner != nil {
 			for _, alias := range owner.PreloadAliases {
 				if alias.Name == name {
@@ -464,11 +465,6 @@ func (i *Index) preloadAlias(class *ClassDecl, name string) (PreloadAlias, bool)
 				}
 			}
 		}
-		cut := strings.LastIndexByte(scope, '#')
-		if cut < 0 {
-			break
-		}
-		scope = scope[:cut]
 	}
 	return PreloadAlias{}, false
 }
@@ -477,7 +473,7 @@ func (i *Index) preloadAlias(class *ClassDecl, name string) (PreloadAlias, bool)
 // unresolved base. A farther enclosing match must not be accepted until that
 // scope settles, because its eventual ancestors can contain a nearer match.
 func (i *Index) scopeLookup(class *ClassDecl, name string, pending map[string]bool) (*ClassDecl, bool) {
-	for scope := class.ID; scope != ""; {
+	for scope, enclosed := class.ID, true; enclosed && scope != ""; scope, _, enclosed = strings.CutLast(scope, "#") {
 		seen := map[string]bool{}
 		for ancestor := scope; ancestor != "" && !seen[ancestor]; {
 			seen[ancestor] = true
@@ -493,11 +489,6 @@ func (i *Index) scopeLookup(class *ClassDecl, name string, pending map[string]bo
 			}
 			ancestor = owner.ParentID
 		}
-		cut := strings.LastIndexByte(scope, '#')
-		if cut < 0 {
-			break
-		}
-		scope = scope[:cut]
 	}
 	return nil, true
 }
@@ -664,8 +655,6 @@ func sortedBoolKeys(values map[string]bool) []string { return sortedMapKeys(valu
 
 func cloneMap(values map[string]string) map[string]string {
 	result := make(map[string]string, len(values))
-	for key, value := range values {
-		result[key] = value
-	}
+	maps.Copy(result, values)
 	return result
 }

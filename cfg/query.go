@@ -131,8 +131,7 @@ func (iterator *Iterator) Next() (value any, ok bool, halted bool, err error) {
 			continue
 		}
 		if evalErr, isError := item.(error); isError {
-			var haltErr *gojq.HaltError
-			if errors.As(evalErr, &haltErr) {
+			if haltErr, ok := errors.AsType[*gojq.HaltError](evalErr); ok {
 				iterator.halted = true
 				iterator.current = nil
 				if haltErr.ExitCode() == 0 {

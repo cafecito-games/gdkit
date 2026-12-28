@@ -65,8 +65,8 @@ func Resolve(from, reference string, uids map[string]string) Resolution {
 		return Resolution{Kind: External}
 	}
 	target := reference
-	if strings.HasPrefix(reference, ResourceScheme) {
-		target = strings.TrimPrefix(reference, ResourceScheme)
+	if projectPath, ok := strings.CutPrefix(reference, ResourceScheme); ok {
+		target = projectPath
 	} else {
 		target = path.Join(path.Dir(from), reference)
 	}

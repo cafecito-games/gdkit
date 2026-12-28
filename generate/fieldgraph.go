@@ -34,7 +34,7 @@ func (i *Index) FieldTypeTargets(id string) []string {
 // for, even though tree-shaped data terminates perfectly well. The check is a
 // type-level approximation and is already conservative in the other direction,
 // refusing a direct "var parent: Branch" field even when the data is a DAG. The
-// cost is recorded in the README: a genuinely cyclic graph reached through a
+// cost is recorded in docs/gen.md: a genuinely cyclic graph reached through a
 // container exhausts the stack rather than being refused here.
 func (i *Index) fieldTypeTarget(field Field) (string, bool) {
 	if field.Type == "" {

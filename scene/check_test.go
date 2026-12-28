@@ -2,6 +2,7 @@ package scene
 
 import (
 	"fmt"
+	"maps"
 	"testing"
 
 	"github.com/cafecito-games/gdkit/project"
@@ -29,9 +30,7 @@ const host = header + `[node name="Host" type="Node"]
 func check(t *testing.T, source string, extra map[string]string) []Diagnostic {
 	t.Helper()
 	files := map[string]string{"host.tscn": source, "menu.tscn": menu, "inner.tscn": inner}
-	for path, text := range extra {
-		files[path] = text
-	}
+	maps.Copy(files, extra)
 	snap := &project.Snapshot{SelectedScenes: []string{"host.tscn"}, Scenes: map[string]*tr.Document{}}
 	for path, text := range files {
 		doc, err := tr.ParseFile(path, []byte(text))

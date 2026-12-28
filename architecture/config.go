@@ -1,18 +1,15 @@
 package architecture
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
-	"reflect"
-	"sort"
 	"strings"
 
 	"github.com/cafecito-games/gdkit/internal/buildinfo"
+	"github.com/cafecito-games/gdkit/internal/configjson"
 	"github.com/cafecito-games/gdkit/internal/failure"
 	"github.com/cafecito-games/gdkit/internal/versiongate"
 )
@@ -118,21 +115,12 @@ func LoadConfig(root, name string) (Config, error) {
 	if err != nil {
 		return Config{}, failure.WrapPath(failure.ConfigRead, name, fmt.Errorf("read config: %w", err))
 	}
-	// checkMinimumVersion and checkUnknownKeys below decode the whole document
-	// and skip themselves when it is not exactly one JSON value, so the file
-	// has to be proven to be one value before either runs.
-	if err := checkSingleValue(data); err != nil {
-		return Config{}, failure.WrapPath(failure.ConfigParse, name, err)
-	}
 	// The floor is read before unknown-key reporting and before Validate.
 	// A config written for a newer gdkit normally carries both the floor and
 	// the syntax that needed it, and naming the unknown key or the validation
 	// failure would describe a typo instead of a binary that is too old.
 	if err := checkMinimumVersion(data, name); err != nil {
 		return Config{}, failure.WrapKey(failure.ConfigVersionFloor, name, "minimum_gdkit_version", err)
-	}
-	if err := checkUnknownKeys(data); err != nil {
-		return Config{}, failure.WrapKey(failure.ConfigUnknownKey, name, unknownKeyOf(err), err)
 	}
 	config := DefaultConfig()
 	defaults := DefaultConfig()
@@ -148,9 +136,10 @@ func LoadConfig(root, name string) (Config, error) {
 	config.Dependencies = nil
 	config.RuntimeBoundaries = nil
 	config.TestPatterns = nil
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&config); err != nil {
+	if err := configjson.Decode(data, &config); err != nil {
+		if key, unknown := configjson.UnknownKey(err); unknown {
+			return Config{}, failure.WrapKey(failure.ConfigUnknownKey, name, key, fmt.Errorf("parse config: %w", err))
+		}
 		return Config{}, failure.WrapPath(failure.ConfigParse, name, fmt.Errorf("parse config: %w", err))
 	}
 	if config.SourceRoots == nil {
@@ -175,125 +164,6 @@ func LoadConfig(root, name string) (Config, error) {
 		return Config{}, failure.WrapPath(failure.ConfigInvalid, name, err)
 	}
 	return config, nil
-}
-
-// checkSingleValue requires the file to hold exactly one JSON value.
-//
-// encoding/json's Decoder reads one value and stops without looking at what
-// follows, while checkMinimumVersion and checkUnknownKeys use json.Unmarshal,
-// which needs the whole input to be one value and which they skip when it is
-// not. A config followed by anything else would otherwise load with neither
-// check applied, so a declared version floor would silently not apply.
-//
-// Decoder.More cannot stand in for this: it reports whether another array or
-// object element follows, so it answers false for a trailing "}" or "]".
-func checkSingleValue(data []byte) error {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	var value json.RawMessage
-	// Malformed JSON keeps the decoder's own message, which carries the offset
-	// that locates the problem.
-	if err := decoder.Decode(&value); err != nil {
-		return fmt.Errorf("parse config: %w", err)
-	}
-	if err := decoder.Decode(&value); !errors.Is(err, io.EOF) {
-		return errors.New("parse config: unexpected content after the top-level object")
-	}
-	return nil
-}
-
-// unknownKeyOf recovers the offending key's JSON path from a checkUnknownKeys
-// error so JSON output can carry it as its own field rather than only inside
-// prose. The message is this package's own, so reading it back is not the
-// fragile exercise that parsing another package's text would be.
-func unknownKeyOf(err error) string {
-	const marker = `unknown key "`
-	message := err.Error()
-	start := strings.Index(message, marker)
-	if start < 0 {
-		return ""
-	}
-	rest := message[start+len(marker):]
-	end := strings.Index(rest, `"`)
-	if end < 0 {
-		return ""
-	}
-	return rest[:end]
-}
-
-// checkUnknownKeys rejects any key the config schema does not define, naming
-// the key's full JSON path. encoding/json's own strict decoding reports the
-// key alone, which does not locate a typo nested inside one of many rules.
-func checkUnknownKeys(data []byte) error {
-	var document any
-	if err := json.Unmarshal(data, &document); err != nil {
-		// Malformed JSON is reported, with its offset, by the decode that follows.
-		return nil
-	}
-	return unknownKeysIn(document, reflect.TypeOf(Config{}), "")
-}
-
-func unknownKeysIn(value any, target reflect.Type, path string) error {
-	for target.Kind() == reflect.Pointer {
-		target = target.Elem()
-	}
-	switch target.Kind() {
-	case reflect.Struct:
-		object, ok := value.(map[string]any)
-		if !ok {
-			return nil
-		}
-		keys := make([]string, 0, len(object))
-		for key := range object {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
-			field, known := jsonField(target, key)
-			if !known {
-				return fmt.Errorf("unknown key %q in architecture config", joinKeyPath(path, key))
-			}
-			if err := unknownKeysIn(object[key], field.Type, joinKeyPath(path, key)); err != nil {
-				return err
-			}
-		}
-	case reflect.Slice, reflect.Array:
-		items, ok := value.([]any)
-		if !ok {
-			return nil
-		}
-		for index, item := range items {
-			if err := unknownKeysIn(item, target.Elem(), fmt.Sprintf("%s[%d]", path, index)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// jsonField finds the struct field a JSON key decodes into. The match is
-// case-insensitive because that is how encoding/json itself resolves keys.
-func jsonField(target reflect.Type, key string) (reflect.StructField, bool) {
-	for index := 0; index < target.NumField(); index++ {
-		field := target.Field(index)
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if name == "-" {
-			continue
-		}
-		if name == "" {
-			name = field.Name
-		}
-		if strings.EqualFold(name, key) {
-			return field, true
-		}
-	}
-	return reflect.StructField{}, false
-}
-
-func joinKeyPath(path, key string) string {
-	if path == "" {
-		return key
-	}
-	return path + "." + key
 }
 
 // Validate checks configuration values and patterns.

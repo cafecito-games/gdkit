@@ -132,8 +132,8 @@ func TestAnalyzerUnifiesOmittedMethodReturnTypes(t *testing.T) {
 	analyzer := NewAnalyzer(source, reducerTestEngine(t))
 	base, ok := analyzer.interfaces.Class("base.gd")
 	require.True(t, ok, "Base interface is unavailable")
-	intArray := Array(typePointer(Builtin("int")))
-	stringIntDictionary := Dictionary(typePointer(Builtin("String")), typePointer(Builtin("int")))
+	intArray := Array(new(Builtin("int")))
+	stringIntDictionary := Dictionary(new(Builtin("String")), new(Builtin("int")))
 	for _, testCase := range []struct {
 		name string
 		want Type
@@ -340,10 +340,10 @@ func TestAnalyzerFunctionReturnCacheIsSnapshotBoundAndRecursionSafe(t *testing.T
 	problems := make(chan string, readers)
 	var done sync.WaitGroup
 	done.Add(readers)
-	for reader := 0; reader < readers; reader++ {
+	for range readers {
 		go func() {
 			defer done.Done()
-			for attempt := 0; attempt < readsPerReader; attempt++ {
+			for range readsPerReader {
 				got := cold.TypeOf(stableResult)
 				if !got.Equal(Builtin("int")) || got.Reason() != "" {
 					problems <- got.String() + ":" + got.Reason()

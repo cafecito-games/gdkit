@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"maps"
 	"strings"
 	"sync"
 	"testing"
@@ -471,7 +472,7 @@ func TestInterfacesFailClosedForIncompleteChains(t *testing.T) {
 		require.True(t, hasCycleBase)
 		require.Equal(t, KindUnknown, cycleBase.Kind())
 		require.Contains(t, cycleBase.Reason(), "cycle")
-		for attempt := 0; attempt < 3; attempt++ {
+		for range 3 {
 			cyclicMiss := cyclic.Lookup("missing")
 			require.Equal(t, LookupUnknown, cyclicMiss.State())
 			require.Contains(t, cyclicMiss.Reason(), "cycle")
@@ -629,9 +630,7 @@ func TestInterfacesBlockGlobalTypeFallbackAcrossIncompleteAncestry(t *testing.T)
 				"global.gd": "class_name Global\n",
 				"scoped.gd": testCase.scoped,
 			}
-			for path, source := range testCase.extra {
-				files[path] = source
-			}
+			maps.Copy(files, testCase.extra)
 			interfaces := BuildInterfaces(BuildIndex(sources(t, files)), testCase.engine(t))
 			scoped := requireInterface(t, interfaces, "scoped.gd")
 			require.False(t, scoped.Complete())
@@ -721,10 +720,10 @@ func TestInterfacesAreDeterministicImmutableAndSafeForConcurrentReads(t *testing
 	problems := make(chan string, readers)
 	var readersDone sync.WaitGroup
 	readersDone.Add(readers)
-	for reader := 0; reader < readers; reader++ {
+	for range readers {
 		go func() {
 			defer readersDone.Done()
-			for attempt := 0; attempt < readsPerReader; attempt++ {
+			for range readsPerReader {
 				result := first.Lookup("alpha.gd", "call")
 				member, found := result.Member()
 				if result.State() != LookupFound || !found || member.Kind() != MemberMethod || len(member.Parameters()) != 2 {

@@ -1,13 +1,15 @@
 package architecture
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/cafecito-games/gdkit/internal/configjson"
 )
 
 // Allowlist is the explicit, ADR-backed escape hatch for architecture violations.
@@ -42,7 +44,9 @@ func loadAllowlist(root, name string) (Allowlist, []Diagnostic, error) {
 		return Allowlist{}, nil, fmt.Errorf("read allowlist: %w", err)
 	}
 	var allowlist Allowlist
-	if err := json.Unmarshal(data, &allowlist); err != nil {
+	// An unrecognized key has never been an error here, so existing allowlists
+	// may carry notes under keys of their own.
+	if err := configjson.Decode(data, &allowlist, json.RejectUnknownMembers(false)); err != nil {
 		return Allowlist{}, nil, fmt.Errorf("parse allowlist: %w", err)
 	}
 	if allowlist.Version != 1 {

@@ -227,10 +227,9 @@ the default branch.
   a policy preset no preset matches is an error so a rename cannot retire a
   budget. Every selected file is opened and its evidence re-checked by
   `VerifyFile` after the rules run, so an unreadable or changed candidate fails
-  the run even when no rule reads content. `checkStrictDocument` rejects a key
-  in any spelling but the schema's, because `encoding/json` matches field names
-  case-insensitively and a case-variant key would otherwise slip past the
-  duplicate check and overwrite a limit. A swift exclusion is suggested only when `removesExactly` proves it
+  the run even when no rule reads content. `LoadConfig` decodes with
+  `MatchCaseInsensitiveNames(false)`, so a key in any spelling but the schema's
+  is unknown, and rejects a null, which would otherwise drop a limit silently. A swift exclusion is suggested only when `removesExactly` proves it
   removes the reported files and nothing else the preset selects.
   The standard resource extension list lives in `project` and is shared with
   `assets`; `.json` and `.gdextension` are spelled out as export-only additions
@@ -396,6 +395,11 @@ the default branch.
   section names literal), evaluates full `jq` filters via `github.com/itchyny/gojq`,
   and formats results as JSON, raw text, or canonical Godot Variant syntax via
   `gdparser/configfile/format`.
+- `internal/configjson/` — the strict JSON decoder behind every config file,
+  built on `encoding/json/v2`. It rejects repeated keys, trailing content, and
+  unknown keys, and names a rejected key by its full path. It keeps
+  `encoding/json`'s case-insensitive matching, which existing configs may rely
+  on; `projectcheck` opts out. The allowlist alone permits unknown keys.
 - `internal/atomicwrite/` — the write-beside-and-rename replacement shared by
   `format`, `generate`, `licenseheader`, and `uid`, including the re-read before
   the rename that keeps a concurrent edit from being lost.
@@ -463,7 +467,7 @@ the default branch.
 A rule may **ship inert**: if it implements `lint.PendingRule` it does not run
 until a project names it in `enable` or sets `enable_new_rules`. This exists so
 an upgrade cannot change what an existing project reports on unchanged
-configuration, which is also what makes the README's "a release may become
+configuration, which is also what makes `docs/ci.md`'s "a release may become
 stricter" promise safe. `disable` wins over `enable`, and `enable` deliberately
 accepts any known rule name rather than only an inert one, so a config that
 opted in keeps working after the rule graduates to running by default.
@@ -548,7 +552,7 @@ path/line/column/rule so JSON output is diffable and usable for CI annotations.
 ### Key invariants
 
 - **No regex over source text.** Dependencies come only from the parsed AST. The
-  README promises comments and strings cannot create edges, and
+  README and `docs/arch.md` promise comments and strings cannot create edges, and
   `TestAnalyzerIndexesReferencesAndIgnoresCommentsAndStrings` guards it.
 - **Shadowing is resolved before edges are added.** `collectShadows` precomputes
   `(name, span)` ranges for locals, parameters, and member declarations;
@@ -588,11 +592,10 @@ default rule sitting at the same position.
   `from_paths` and `to_paths` scope a rule's source and target; an omitted list means
   any file the rule's layers and features already allow, so either key can only
   narrow the rule it appears on.
-- **Unknown keys are rejected** at every level. `checkUnknownKeys` walks the raw
-  document against `Config`'s own reflected shape and names the offending key's full
-  JSON path (`classifications[11].layre`), because `DisallowUnknownFields` reports
-  the key alone, which does not locate a typo in a large config.
-- **`minimum_gdkit_version` is checked before `checkUnknownKeys` and before
+- **Unknown keys are rejected** at every level by `internal/configjson`, which
+  names the offending key's full JSON path (`classifications[11].layre`), because
+  the key alone does not locate a typo in a large config.
+- **`minimum_gdkit_version` is checked before the strict decode and before
   `Validate()`, and the ordering is load-bearing.** `checkMinimumVersion` decodes
   the key with a non-strict `json.Unmarshal` of its own for exactly that reason: a
   config written for a newer gdkit carries both the floor and the syntax that needed
@@ -602,16 +605,12 @@ default rule sitting at the same position.
   the environment inside `LoadConfig` because the check has to live there to order
   correctly; `detectedVersion` is a package variable so tests can load a config as
   an arbitrary release would.
-- **`checkSingleValue` runs first, and it is what makes the two whole-document
-  checks sound.** `checkMinimumVersion` and `checkUnknownKeys` both use
-  `json.Unmarshal`, which requires the file to be exactly one JSON value and which
-  they skip when it is not; `json.Decoder.Decode` reads only the first value and
-  never looks at what follows. Without this a config followed by anything else
-  loads with neither check applied, so a declared version floor silently does not
-  apply and the run passes. `Decoder.More` cannot stand in for the check — it
-  reports whether another array or object element follows, so it answers false for
-  a trailing `}` or `]`; the test table covers those.
-  `TestLoadConfigRejectsContentAfterTheTopLevelObject` guards it.
+- **A skipped floor check must be followed by a failing decode.**
+  `checkMinimumVersion` skips itself when the file is not exactly one JSON value,
+  so the decode after it has to reject trailing content; otherwise a declared
+  version floor would silently not apply. `configjson.Decode` does, where
+  `json.Decoder.Decode` reads only the first value and never looks at what
+  follows. `TestLoadConfigRejectsContentAfterTheTopLevelObject` guards it.
 - **Patterns** are a custom glob (`architecture/pattern.go`) compiled to regex and
   cached: `**/` crosses directories, `*` and `?` stay within a segment, `{feature}`
   captures a segment. It is not `path/filepath.Match`.
@@ -672,9 +671,12 @@ because that list is what tells the caller the state the project is in.
 
 ## Conventions
 
+- `README.md` is the overview; each tool's reference lives in `docs/<tool>.md`,
+  shared CI and version-pinning guidance in `docs/ci.md`, and contributor and
+  release notes in `docs/development.md`.
 - Tests build throwaway Godot projects with `writeProject(t, t.TempDir(), …)` and run
   `analyzeDefault`, asserting on diagnostic rule names and edges rather than on
   formatted text. New checks belong in that style.
 - Adding a check means: emit the `Diagnostic` with a stable `Rule`, `Symbol`, and
-  `Target` (the allowlist matches on all three), and document it in the README's
+  `Target` (the allowlist matches on all three), and document it in `docs/arch.md`'s
   `arch check` list.

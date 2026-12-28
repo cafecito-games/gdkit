@@ -74,8 +74,8 @@ func run(flag: bool) -> void:
 		"array":         Array(&floatType),
 		"dictionary":    Dictionary(&stringType, &floatType),
 		"conditional":   Array(&floatType),
-		"branch_only":   Array(collectionTypePointer(Variant())),
-		"indexed":       Array(collectionTypePointer(Variant())),
+		"branch_only":   Array(new(Variant())),
+		"indexed":       Array(new(Variant())),
 		"lambda_values": Array(&floatType),
 	}
 	for name, expected := range want {
@@ -351,11 +351,9 @@ func run() -> void:
 	var wait sync.WaitGroup
 	results := make(chan Type, readers)
 	for range readers {
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
+		wait.Go(func() {
 			results <- analyzer.CollectionLifetime(local)
-		}()
+		})
 	}
 	wait.Wait()
 	close(results)
@@ -462,5 +460,3 @@ func collectionArguments(types ...string) []EngineArgumentSpec {
 	}
 	return arguments
 }
-
-func collectionTypePointer(value Type) *Type { return &value }

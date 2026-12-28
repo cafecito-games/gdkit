@@ -46,7 +46,7 @@ func TestLoadConfigRejectsUnknownFieldAndExplicitMissingFile(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "bad.json"), []byte(`{"holder":"someone"}`), 0o644))
 	_, err := LoadConfig(root, "bad.json")
-	require.ErrorContains(t, err, "unknown field")
+	require.ErrorContains(t, err, "unknown key")
 	_, err = LoadConfig(root, "missing.json")
 	require.ErrorContains(t, err, "read license config")
 }

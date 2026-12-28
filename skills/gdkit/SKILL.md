@@ -140,4 +140,4 @@ Inspect the full report, including proposed changes in `results` when present.
   error kind and message. A failed write can have updated earlier files.
 
 For detailed rules and configuration examples consult the
-[gdkit manual](https://github.com/cafecito-games/gdkit#contents).
+[gdkit manual](https://github.com/cafecito-games/gdkit#tools).

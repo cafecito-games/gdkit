@@ -1,16 +1,19 @@
 package lint
 
 import (
-	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
+	"github.com/cafecito-games/gdkit/internal/configjson"
 	"github.com/cafecito-games/gdkit/internal/failure"
 	"github.com/cafecito-games/gdkit/internal/glob"
 	"github.com/cafecito-games/gdkit/internal/versiongate"
@@ -309,18 +312,12 @@ func LoadConfig(root, name string) (Config, error) {
 	if err != nil {
 		return Config{}, failure.WrapPath(failure.ConfigRead, name, fmt.Errorf("read lint config: %w", err))
 	}
-	if !json.Valid(data) {
-		return Config{}, failure.WrapPath(failure.ConfigParse, name,
-			errors.New("parse lint config: file must contain exactly one JSON value"))
-	}
 	if err := validateExtensionAPIField(data); err != nil {
 		return Config{}, failure.WrapPath(failure.ConfigParse, name,
 			fmt.Errorf("parse lint config: %w", err))
 	}
 	config := DefaultConfig()
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&config); err != nil {
+	if err := configjson.Decode(data, &config); err != nil {
 		return Config{}, failure.WrapPath(failure.ConfigParse, name, fmt.Errorf("parse lint config: %w", err))
 	}
 	if err := config.Validate(); err != nil {
@@ -471,40 +468,23 @@ func validateExtensionAPIPath(name string) error {
 	return nil
 }
 
+// validateExtensionAPIField rejects what the ordinary decode would accept for
+// this one key: a null, which reads as though the key were absent, and any
+// other casing of the name.
 func validateExtensionAPIField(data []byte) error {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	token, err := decoder.Token()
-	if err != nil {
-		return err
-	}
-	if token != json.Delim('{') {
+	var members map[string]jsontext.Value
+	if err := json.Unmarshal(data, &members); err != nil {
+		// The strict decode that follows reports malformed documents.
 		return nil
 	}
-	seen := false
-	for decoder.More() {
-		keyToken, err := decoder.Token()
-		if err != nil {
-			return err
-		}
-		key, ok := keyToken.(string)
-		if !ok {
-			return errors.New("lint config contains a non-string key")
-		}
-		var value json.RawMessage
-		if err := decoder.Decode(&value); err != nil {
-			return err
-		}
+	for _, key := range slices.Sorted(maps.Keys(members)) {
 		if !strings.EqualFold(key, "extension_api") {
 			continue
 		}
 		if key != "extension_api" {
 			return fmt.Errorf("extension_api key must use exact spelling, not %q", key)
 		}
-		if seen {
-			return errors.New("extension_api key must not be duplicated")
-		}
-		seen = true
-		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+		if members[key].Kind() == jsontext.KindNull {
 			return errors.New("extension_api must be a string, not null")
 		}
 	}

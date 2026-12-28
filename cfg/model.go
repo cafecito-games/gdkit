@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/big"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -267,12 +268,7 @@ func canSplitKey(key string) bool {
 	if !strings.Contains(key, "/") {
 		return false
 	}
-	for _, segment := range strings.Split(key, "/") {
-		if segment == "" {
-			return false
-		}
-	}
-	return true
+	return !slices.Contains(strings.Split(key, "/"), "")
 }
 
 func convertExpression(expression configast.Expression) (any, error) {

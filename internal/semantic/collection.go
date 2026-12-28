@@ -1,6 +1,10 @@
 package semantic
 
-import "github.com/cafecito-games/gdparser/ast"
+import (
+	"slices"
+
+	"github.com/cafecito-games/gdparser/ast"
+)
 
 // CollectionLifetime returns the narrowest collection type justified by a
 // populated local literal and every modeled use after its declaration. A
@@ -69,12 +73,7 @@ func genericCollection(declaration *ast.VariableDeclaration) (Type, bool) {
 func (w *collectionLifetimeWalker) initialLiteralDependsOnForeignCollectionContents(literal ast.Expression) bool {
 	switch node := literal.(type) {
 	case *ast.ArrayLiteral:
-		for _, element := range node.Elements {
-			if w.initialLiteralDependsOnForeignCollectionContents(element) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(node.Elements, w.initialLiteralDependsOnForeignCollectionContents)
 	case *ast.DictionaryLiteral:
 		for _, entry := range node.Entries {
 			if w.initialLiteralDependsOnForeignCollectionContents(entry.Key) ||
@@ -446,11 +445,9 @@ func (w *collectionLifetimeWalker) visitCall(call *ast.CallExpression) {
 			return
 		}
 	}
-	for _, argument := range call.Arguments {
-		if w.aliasesTarget(argument) {
-			w.lost = true
-			return
-		}
+	if slices.ContainsFunc(call.Arguments, w.aliasesTarget) {
+		w.lost = true
+		return
 	}
 	w.visitExpression(call.Callee)
 	for _, argument := range call.Arguments {
@@ -749,7 +746,7 @@ func inferredBindingInitializer(binding Binding) (ast.Expression, bool) {
 	return nil, false
 }
 
-func inferredParameterInitializer(owner interface{}, binding Binding) (ast.Expression, bool) {
+func inferredParameterInitializer(owner any, binding Binding) (ast.Expression, bool) {
 	if binding.Kind() != BindingParameter || binding.Slot() < 0 {
 		return nil, false
 	}

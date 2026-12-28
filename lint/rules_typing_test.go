@@ -456,7 +456,7 @@ func TestCollectionTypeMessageFailsClosedAndNeverLeaksUnsafeNames(t *testing.T) 
 	}{
 		{
 			name:      "nested array is not source writable",
-			typeValue: semantic.Array(typePointer(semantic.Array(&intType))),
+			typeValue: semantic.Array(new(semantic.Array(&intType))),
 			message:   "Array has no element type; write Array[T]",
 			reported:  true,
 		},
@@ -473,7 +473,7 @@ func TestCollectionTypeMessageFailsClosedAndNeverLeaksUnsafeNames(t *testing.T) 
 		},
 		{
 			name:      "unknown nested component",
-			typeValue: semantic.Array(typePointer(semantic.Array(&unknown))),
+			typeValue: semantic.Array(new(semantic.Array(&unknown))),
 			reported:  false,
 		},
 		{
@@ -520,10 +520,10 @@ func TestSourceWritableTypeAcceptsOnlySelectedVocabulary(t *testing.T) {
 		{name: "Callable", typeValue: semantic.Callable(), spelling: "Callable", status: sourceTypeWritable},
 		{name: "Signal", typeValue: semantic.Signal(), spelling: "Signal", status: sourceTypeWritable},
 		{name: "selected engine class", typeValue: node, spelling: "Node", status: sourceTypeWritable},
-		{name: "nested typed collection", typeValue: semantic.Dictionary(&intType, typePointer(semantic.Array(&node))), status: sourceTypeUnwritable},
+		{name: "nested typed collection", typeValue: semantic.Dictionary(&intType, new(semantic.Array(&node))), status: sourceTypeUnwritable},
 		{name: "unknown", typeValue: unknown, status: sourceTypeUnknown},
 		{name: "unknown nested component", typeValue: semantic.Array(&unknown), status: sourceTypeUnknown},
-		{name: "untyped nested container", typeValue: semantic.Array(typePointer(semantic.Array(nil))), status: sourceTypeUnwritable},
+		{name: "untyped nested container", typeValue: semantic.Array(new(semantic.Array(nil))), status: sourceTypeUnwritable},
 		{name: "user class", typeValue: localClass, status: sourceTypeUnwritable},
 		{name: "meta class", typeValue: metaNode, status: sourceTypeUnwritable},
 		{name: "enum", typeValue: enum, status: sourceTypeUnwritable},
@@ -558,8 +558,6 @@ func selectedCollectionEngine(t *testing.T) *semantic.Engine {
 	require.NotNil(t, engine)
 	return engine
 }
-
-func typePointer(value semantic.Type) *semantic.Type { return &value }
 
 func TestRequireTypedCollectionUsesGenericPromptsForClassMembers(t *testing.T) {
 	found := lintSourceWithConfig(t, typingConfig(), "require-typed-collection", `

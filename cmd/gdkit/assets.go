@@ -149,7 +149,7 @@ func formatAssetsDiagnostic(diagnostic assets.Diagnostic) string {
 // fails loudly rather than silently turning nothing off.
 func disabledRules(value string) (map[string]bool, error) {
 	disabled := map[string]bool{}
-	for _, name := range strings.Split(value, ",") {
+	for name := range strings.SplitSeq(value, ",") {
 		name = strings.TrimSpace(name)
 		if name == "" {
 			continue

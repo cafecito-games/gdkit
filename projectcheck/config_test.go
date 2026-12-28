@@ -58,8 +58,8 @@ func TestLoadConfigRejectsEveryInvalidPolicy(t *testing.T) {
 		kind     string
 		message  string
 	}{
-		{"invalid JSON", `{"version": 1`, failure.ConfigParse, "exactly one JSON value"},
-		{"trailing content", `{"version": 1} {}`, failure.ConfigParse, "exactly one JSON value"},
+		{"invalid JSON", `{"version": 1`, failure.ConfigParse, "unexpected EOF"},
+		{"trailing content", `{"version": 1} {}`, failure.ConfigParse, "after top-level value"},
 		{"missing version", `{}`, failure.ConfigInvalid, "unsupported project config version 0"},
 		{"unknown version", `{"version": 2}`, failure.ConfigInvalid, "unsupported project config version 2"},
 		{"unknown key", `{"version": 1, "presets": {"Linux": {"max_bytes": 1}}}`, failure.ConfigUnknownKey, `unknown key "presets.Linux.max_bytes"`},

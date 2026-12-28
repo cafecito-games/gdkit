@@ -38,14 +38,17 @@ archives:
     name_template: >-
       {{ .ProjectName }}_{{ .Version }}_{{ title .Os }}_{{ if eq .Arch "amd64" }}x86_64{{ else }}{{ .Arch }}{{ end }}
     files:
-      # Setting files replaces GoReleaser's defaults, so preserve every
-      # default spelling before adding the Godot attribution at archive root.
-      - license*
+      # Setting files replaces GoReleaser's defaults, so restate them before
+      # adding the Godot attribution at archive root. The default lowercase
+      # license* is left out because it also matches the licenseheader package.
       - LICENSE*
       - readme*
       - README*
       - changelog*
       - CHANGELOG*
+      # The README links to these by relative path.
+      - docs/*.md
+      - docs/images/*
       - src: internal/semantic/engineschema/data/GODOT_LICENSE.txt
         strip_parent: true
 

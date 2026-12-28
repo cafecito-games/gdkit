@@ -273,8 +273,7 @@ func (i *ExportInventory) readDocument(name string) ([]byte, error) {
 // pathless strips the host path an os error carries, so only the logical path
 // the caller names can reach a message.
 func pathless(err error) error {
-	var pathError *fs.PathError
-	if errors.As(err, &pathError) {
+	if pathError, ok := errors.AsType[*fs.PathError](err); ok {
 		return pathError.Err
 	}
 	return err

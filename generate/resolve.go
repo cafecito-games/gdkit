@@ -238,17 +238,12 @@ func (i *Index) resolveBase(snapshot *project.Snapshot, class *Class, target ext
 // is missing must not fall through as an engine type: the alias is proof that
 // a project script was meant.
 func (i *Index) preloadAlias(class *Class, name string) (*Class, bool) {
-	for scope := class.ID; scope != ""; {
+	for scope, enclosed := class.ID, true; enclosed && scope != ""; scope, _, enclosed = strings.CutLast(scope, "#") {
 		if owner, ok := i.Classes[scope]; ok {
 			if target, ok := owner.PreloadAliases[name]; ok {
 				return i.TopLevel[target], true
 			}
 		}
-		cut := strings.LastIndexByte(scope, '#')
-		if cut < 0 {
-			break
-		}
-		scope = scope[:cut]
 	}
 	return nil, false
 }
@@ -258,17 +253,12 @@ func (i *Index) preloadAlias(class *Class, name string) (*Class, bool) {
 // after the global, autoload, and native names, and it walks enclosing base
 // types as well as enclosing classes.
 func (i *Index) scopeLookup(class *Class, name string) (*Class, bool) {
-	for scope := class.ID; scope != ""; {
+	for scope, enclosed := class.ID, true; enclosed && scope != ""; scope, _, enclosed = strings.CutLast(scope, "#") {
 		for _, ancestor := range i.Ancestry(scope) {
 			if found, ok := i.Classes[ancestor+"#"+name]; ok && found.ID != class.ID {
 				return found, true
 			}
 		}
-		cut := strings.LastIndexByte(scope, '#')
-		if cut < 0 {
-			break
-		}
-		scope = scope[:cut]
 	}
 	return nil, false
 }

@@ -1,16 +1,17 @@
 package assets
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/cafecito-games/gdkit/internal/buildinfo"
+	"github.com/cafecito-games/gdkit/internal/configjson"
 	"github.com/cafecito-games/gdkit/internal/failure"
 	"github.com/cafecito-games/gdkit/internal/glob"
 	"github.com/cafecito-games/gdkit/internal/versiongate"
@@ -135,14 +136,6 @@ func LoadConfig(root, name string) (Config, error) {
 	if err != nil {
 		return Config{}, failure.WrapPath(failure.ConfigRead, name, fmt.Errorf("read assets config: %w", err))
 	}
-	// Both whole-document checks below unmarshal the file, which requires it
-	// to be exactly one JSON value. A decoder reads only the first value and
-	// never looks at what follows, so without this a config trailed by
-	// anything else would load with its version floor silently unapplied.
-	if !json.Valid(data) {
-		return Config{}, failure.WrapPath(failure.ConfigParse, name,
-			errors.New("parse assets config: file must contain exactly one JSON value"))
-	}
 	// The floor is checked before unknown keys are rejected, and the ordering
 	// is load-bearing: a config written for a newer gdkit carries both the
 	// floor and the syntax that needed it, so checking later would report an
@@ -158,9 +151,7 @@ func LoadConfig(root, name string) (Config, error) {
 	// declared keep entry would otherwise inherit a default entry's fields.
 	defaults := config
 	config.SourceRoots, config.Exclude, config.AssetExtensions, config.Keep = nil, nil, nil, nil
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&config); err != nil {
+	if err := configjson.Decode(data, &config); err != nil {
 		return Config{}, failure.WrapPath(failure.ConfigParse, name, fmt.Errorf("parse assets config: %w", err))
 	}
 	if config.SourceRoots == nil {
@@ -254,9 +245,7 @@ func (c Config) validate() (*compiledConfig, error) {
 		}
 		compiled.extensions[strings.ToLower(extension)] = true
 	}
-	for rule, severity := range defaultSeverity {
-		compiled.severity[rule] = severity
-	}
+	maps.Copy(compiled.severity, defaultSeverity)
 	for _, rule := range sortedKeys(c.Severity) {
 		if !IsRule(rule) {
 			return nil, fmt.Errorf("severity names unknown rule %q", rule)

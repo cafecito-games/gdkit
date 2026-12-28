@@ -300,7 +300,7 @@ func TestEngineTypeResolutionIsBoundedWhenCalledDirectly(t *testing.T) {
 	require.NoError(t, err)
 
 	resolved := engine.ResolveType(strings.Repeat("typedarray::", EngineTypeNestingLimit+1) + "int")
-	for depth := 0; depth < EngineTypeNestingLimit; depth++ {
+	for depth := range EngineTypeNestingLimit {
 		var ok bool
 		resolved, ok = resolved.Element()
 		require.True(t, ok, "container depth %d is not an array", depth)
@@ -448,7 +448,7 @@ func TestEngineInheritanceDepthLimitBoundary(t *testing.T) {
 		t.Helper()
 		builder := NewEngineBuilder()
 		parent := ""
-		for index := 0; index < count; index++ {
+		for index := range count {
 			name := fmt.Sprintf("Class%04d", index)
 			require.NoError(t, builder.AddClass(name, parent))
 			parent = name
@@ -476,7 +476,7 @@ func TestEngineInheritanceDepthLimitBoundary(t *testing.T) {
 
 func TestEngineInheritanceDepthDoesNotLimitTotalClasses(t *testing.T) {
 	builder := NewEngineBuilder()
-	for index := 0; index < EngineInheritanceDepthLimit+1; index++ {
+	for index := range EngineInheritanceDepthLimit + 1 {
 		require.NoError(t, builder.AddClass(fmt.Sprintf("Root%04d", index), ""))
 	}
 	engine, err := builder.Build()

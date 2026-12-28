@@ -25,7 +25,7 @@ const (
 	officialRawFixturePath = "testdata/extension_api_4_7_2_official.json.gz"
 	fixtureRawSHA256       = "106979f23c7131b0fd5997ab1b82d514e3fbbf83bf5709568f4e474deb5f05e5"
 	officialRawSHA256      = "d0e4c08c03b165156dabe6bfb6a906baf0069189f62035341230a246c86d6986"
-	officialArtifactSHA256 = "49363e14e1f8d5f0c82d0ebf89fcb97911d7acb0ae6f0c583e94311ac75bf6a2"
+	officialArtifactSHA256 = "744499dec682532992ea4fc6511a3b463c479385bfbe638f645574a85fb1613e"
 	officialRawBytes       = 6_965_057
 	officialGodotCommit    = "ed1daf0bf"
 )
@@ -183,10 +183,7 @@ func (r *countingRawReader) Read(buffer []byte) (int, error) {
 	if r.remaining == 0 {
 		return 0, io.EOF
 	}
-	count := int64(len(buffer))
-	if count > r.remaining {
-		count = r.remaining
-	}
+	count := min(int64(len(buffer)), r.remaining)
 	for index := range buffer[:count] {
 		buffer[index] = ' '
 	}
@@ -666,11 +663,9 @@ func TestLazyArtifactConcurrentLoadsPublishOneCompleteEngine(t *testing.T) {
 	errorsFound := make([]error, workers)
 	var wait sync.WaitGroup
 	for index := range results {
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
+		wait.Go(func() {
 			results[index], errorsFound[index] = lazy.Load()
-		}()
+		})
 	}
 	wait.Wait()
 	require.Equal(t, int32(1), calls.Load())
@@ -685,7 +680,7 @@ func TestLazyArtifactConcurrentLoadsPublishOneCompleteEngine(t *testing.T) {
 
 func TestCorruptArtifactNeverPublishesPartialState(t *testing.T) {
 	lazy := newLazyArtifact([]byte("not gzip"), LoadArtifact)
-	for attempt := 0; attempt < 2; attempt++ {
+	for range 2 {
 		loaded, err := lazy.Load()
 		require.Error(t, err)
 		require.Nil(t, loaded)

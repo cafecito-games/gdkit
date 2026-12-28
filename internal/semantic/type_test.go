@@ -130,8 +130,8 @@ func TestEqualIsStructural(t *testing.T) {
 		{"name", Builtin("int"), Builtin("float")},
 		{"meta", Class("Thing", nil, false), Class("Thing", nil, true)},
 		{"base", Class("Child", &baseA, false), Class("Child", nil, false)},
-		{"untyped and Variant array", Array(nil), Array(typePointer(Variant()))},
-		{"untyped and Variant dictionary", Dictionary(nil, nil), Dictionary(typePointer(Variant()), typePointer(Variant()))},
+		{"untyped and Variant array", Array(nil), Array(new(Variant()))},
+		{"untyped and Variant dictionary", Dictionary(nil, nil), Dictionary(new(Variant()), new(Variant()))},
 	}
 	for _, test := range notEqual {
 		t.Run(test.name, func(t *testing.T) {
@@ -179,7 +179,7 @@ func TestAssignableTo(t *testing.T) {
 		{"untyped array to typed", Array(nil), Array(&intType), AssignabilityNo},
 		{"typed array contained widening", Array(&intType), Array(&floatType), AssignabilityYes},
 		{"typed array contained narrowing", Array(&floatType), Array(&intType), AssignabilityNo},
-		{"typed array contained unknown", Array(typePointer(Unknown("element failed"))), Array(&intType), AssignabilityIndeterminate},
+		{"typed array contained unknown", Array(new(Unknown("element failed"))), Array(&intType), AssignabilityIndeterminate},
 		{"typed dictionary to untyped", Dictionary(&stringType, &intType), Dictionary(nil, nil), AssignabilityYes},
 		{"untyped dictionary to typed", Dictionary(nil, nil), Dictionary(&stringType, &intType), AssignabilityNo},
 		{"typed dictionary components", Dictionary(&stringType, &intType), Dictionary(&stringType, &floatType), AssignabilityYes},
@@ -276,5 +276,3 @@ func TestMalformedTypesFailClosedAndCyclesTerminate(t *testing.T) {
 	require.True(t, cycleA.Equal(cycleB))
 	require.Equal(t, AssignabilityIndeterminate, cycleA.AssignableTo(Class("Other", nil, false)))
 }
-
-func typePointer(value Type) *Type { return &value }

@@ -2,14 +2,13 @@
 package licenseheader
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/cafecito-games/gdkit/internal/configjson"
 	"github.com/cafecito-games/gdkit/internal/failure"
 	"github.com/cafecito-games/gdkit/internal/glob"
 )
@@ -55,9 +54,7 @@ func LoadConfig(root, name string) (Config, error) {
 		return Config{}, failure.WrapPath(failure.ConfigRead, name, fmt.Errorf("read license config: %w", err))
 	}
 	config := DefaultConfig()
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&config); err != nil {
+	if err := configjson.Decode(data, &config); err != nil {
 		return Config{}, failure.WrapPath(failure.ConfigParse, name, fmt.Errorf("parse license config: %w", err))
 	}
 	if err := config.Validate(); err != nil {

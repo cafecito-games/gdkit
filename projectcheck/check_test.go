@@ -109,8 +109,6 @@ func withSeverity(severity map[string]Severity) Config {
 	return config
 }
 
-func limit(value int64) *int64 { return &value }
-
 var abiPaths = []string{
 	kitDirectory + "/" + abiFile,
 	kitDirectory + "/Versions/A/" + abiFile,
@@ -233,8 +231,8 @@ func TestOrdinaryJSONNamingAnABIPathIsNotSwiftMetadata(t *testing.T) {
 func TestSwiftSuggestionIsOfferedOnlyWhenItRemovesExactlyTheFindings(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, map[string]string{
-		"project.godot":                             "config_version=5\n",
-		"export_presets.cfg":                        presetsDocument(presetFixture{name: "Linux"}),
+		"project.godot":      "config_version=5\n",
+		"export_presets.cfg": presetsDocument(presetFixture{name: "Linux"}),
 		"addons/E/Modules/E.swiftmodule/x.abi.json": "{}\n",
 		// Every candidate exclusion also reaches this file, which is not
 		// compiler output and may well be loaded.
@@ -360,10 +358,10 @@ func TestSizeBudgetPassesAtTheLimitAndFailsOneByteOver(t *testing.T) {
 		config.Presets = map[string]PresetPolicy{"Linux": {MaxFileBytes: file, MaxTotalBytes: total}}
 		return config
 	}
-	assert.Empty(t, mustCheck(t, root, budget(limit(11), limit(21)), Options{}).Diagnostics)
+	assert.Empty(t, mustCheck(t, root, budget(new(int64(11)), new(int64(21))), Options{}).Diagnostics)
 	assert.Empty(t, mustCheck(t, root, budget(nil, nil), Options{}).Diagnostics)
 
-	report := mustCheck(t, root, budget(limit(10), limit(20)), Options{})
+	report := mustCheck(t, root, budget(new(int64(10)), new(int64(20))), Options{})
 	require.Len(t, report.Diagnostics, 2)
 	total, file := report.Diagnostics[0], report.Diagnostics[1]
 	assert.Equal(t, RuleSizeBudget, total.Rule)
@@ -378,7 +376,7 @@ func TestSizeBudgetPassesAtTheLimitAndFailsOneByteOver(t *testing.T) {
 	assert.Equal(t, int64(10), *file.LimitBytes)
 	assert.Equal(t, int64(1), *file.ExcessBytes)
 
-	report = mustCheck(t, root, budget(limit(9), nil), Options{})
+	report = mustCheck(t, root, budget(new(int64(9)), nil), Options{})
 	assert.Equal(t, [][]string{{"data/a.json"}, {"data/b.json"}}, [][]string{report.Diagnostics[0].Paths, report.Diagnostics[1].Paths})
 }
 
@@ -522,7 +520,7 @@ func TestPresetSelectionIsExactAndCaseSensitive(t *testing.T) {
 func TestAStalePolicyPresetFailsEvenWhenAnotherPresetIsSelected(t *testing.T) {
 	root := frameworkProject(t)
 	config := DefaultConfig()
-	config.Presets = map[string]PresetPolicy{"Renamed": {MaxTotalBytes: limit(1)}}
+	config.Presets = map[string]PresetPolicy{"Renamed": {MaxTotalBytes: new(int64(1))}}
 	_, err := check(t, root, config, Options{Preset: "Linux"})
 	require.ErrorContains(t, err, `project config names preset "Renamed"`)
 	labelled, ok := failure.Of(err)
@@ -675,7 +673,7 @@ func treeState(t *testing.T, root string) map[string]string {
 func TestCheckIsReadOnlyAndRepeatable(t *testing.T) {
 	root := frameworkProject(t, presetFixture{name: "Linux"}, presetFixture{name: "Android", platform: "Android", exclude: "content/*"})
 	config := withSeverity(map[string]Severity{RuleDuplicateResources: SeverityError})
-	config.Presets = map[string]PresetPolicy{"Linux": {MaxFileBytes: limit(20), MaxTotalBytes: limit(50), DevelopmentGlobs: []string{"content/*"}}}
+	config.Presets = map[string]PresetPolicy{"Linux": {MaxFileBytes: new(int64(20)), MaxTotalBytes: new(int64(50)), DevelopmentGlobs: []string{"content/*"}}}
 	before := treeState(t, root)
 
 	first, err := json.Marshal(mustCheck(t, root, config, Options{}))

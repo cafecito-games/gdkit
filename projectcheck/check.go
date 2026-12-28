@@ -3,6 +3,7 @@ package projectcheck
 import (
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"math"
 	"path"
 	"sort"
@@ -83,9 +84,7 @@ func (c *Checker) Check(inventory *project.ExportInventory, options Options) (Re
 		return Report{}, err
 	}
 	severity := make(map[string]Severity, len(c.compiled.severity))
-	for rule, value := range c.compiled.severity {
-		severity[rule] = value
-	}
+	maps.Copy(severity, c.compiled.severity)
 	for _, rule := range options.Disable {
 		if !IsRule(rule) {
 			return Report{}, failure.Wrap(failure.UsageArguments, fmt.Errorf("unknown rule %q", rule))

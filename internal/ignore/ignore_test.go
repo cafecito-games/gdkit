@@ -351,7 +351,7 @@ func TestIgnoredAgreesWithGit(t *testing.T) {
 				require.Equal(t, 1, exitError.ExitCode(), "git check-ignore")
 			}
 			var want []string
-			for _, path := range bytes.Split(output, []byte{0}) {
+			for path := range bytes.SplitSeq(output, []byte{0}) {
 				if len(path) > 0 {
 					want = append(want, string(path))
 				}

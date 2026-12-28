@@ -162,7 +162,7 @@ func projectRuleNames() string {
 // typo fails loudly rather than silently turning nothing off.
 func disabledProjectRules(value string) ([]string, error) {
 	var disabled []string
-	for _, name := range strings.Split(value, ",") {
+	for name := range strings.SplitSeq(value, ",") {
 		name = strings.TrimSpace(name)
 		if name == "" {
 			continue

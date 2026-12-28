@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -630,10 +631,8 @@ func corpusIssue80BaseRules() []Rule {
 
 func corpusConfigWithEnabledRule(config Config, rule string) Config {
 	config.Enable = append([]string(nil), config.Enable...)
-	for _, enabled := range config.Enable {
-		if enabled == rule {
-			return config
-		}
+	if slices.Contains(config.Enable, rule) {
+		return config
 	}
 	config.Enable = append(config.Enable, rule)
 	return config
@@ -641,10 +640,8 @@ func corpusConfigWithEnabledRule(config Config, rule string) Config {
 
 func corpusConfigWithDisabledRule(config Config, rule string) Config {
 	config.Disable = append([]string(nil), config.Disable...)
-	for _, disabled := range config.Disable {
-		if disabled == rule {
-			return config
-		}
+	if slices.Contains(config.Disable, rule) {
+		return config
 	}
 	config.Disable = append(config.Disable, rule)
 	return config
@@ -655,7 +652,7 @@ func timedCorpusLint(t *testing.T, linter *Linter, snapshot *project.Snapshot) (
 	durations := make([]time.Duration, 0, corpusTimingSamples)
 	var first Report
 	var firstJSON []byte
-	for sample := 0; sample < corpusTimingSamples; sample++ {
+	for sample := range corpusTimingSamples {
 		started := time.Now()
 		report := linter.Lint(snapshot)
 		durations = append(durations, time.Since(started))
@@ -666,7 +663,7 @@ func timedCorpusLint(t *testing.T, linter *Linter, snapshot *project.Snapshot) (
 		}
 		require.Equal(t, firstJSON, data, "lint run %d did not serialize identically to the first run", sample+1)
 	}
-	sort.Slice(durations, func(i, j int) bool { return durations[i] < durations[j] })
+	slices.Sort(durations)
 	return first, durations[len(durations)/2]
 }
 

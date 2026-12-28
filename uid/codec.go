@@ -5,6 +5,7 @@
 package uid
 
 import (
+	"slices"
 	"strings"
 )
 
@@ -43,8 +44,8 @@ func Encode(id uint64) string {
 	var text strings.Builder
 	text.Grow(len(Prefix) + len(digits))
 	text.WriteString(Prefix)
-	for i := len(digits) - 1; i >= 0; i-- {
-		text.WriteByte(digits[i])
+	for _, digit := range slices.Backward(digits) {
+		text.WriteByte(digit)
 	}
 	return text.String()
 }

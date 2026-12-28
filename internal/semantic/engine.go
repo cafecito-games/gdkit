@@ -2,6 +2,8 @@ package semantic
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -557,9 +559,9 @@ func validateEngineInheritance(parents map[string]string) error {
 		if baseDepth+len(path) > EngineInheritanceDepthLimit {
 			return fmt.Errorf("engine class inheritance depth exceeds %d at %q", EngineInheritanceDepthLimit, start)
 		}
-		for index := len(path) - 1; index >= 0; index-- {
+		for _, className := range slices.Backward(path) {
 			baseDepth++
-			depths[path[index]] = baseDepth
+			depths[className] = baseDepth
 		}
 	}
 	return nil
@@ -620,9 +622,9 @@ func (r *engineTypeResolver) class(name string) Type {
 		}
 		current = parent
 	}
-	for index := len(path) - 1; index >= 0; index-- {
-		resolved := Class(path[index], base, false)
-		r.classes[path[index]] = resolved
+	for _, className := range slices.Backward(path) {
+		resolved := Class(className, base, false)
+		r.classes[className] = resolved
 		base = &resolved
 	}
 	return r.classes[name]
@@ -792,16 +794,12 @@ func hasClass(classes map[string]string, name string) bool {
 
 func cloneBoolMap(source map[string]bool) map[string]bool {
 	cloned := make(map[string]bool, len(source))
-	for key, value := range source {
-		cloned[key] = value
-	}
+	maps.Copy(cloned, source)
 	return cloned
 }
 
 func cloneStringMap(source map[string]string) map[string]string {
 	cloned := make(map[string]string, len(source))
-	for key, value := range source {
-		cloned[key] = value
-	}
+	maps.Copy(cloned, source)
 	return cloned
 }
