@@ -1,18 +1,18 @@
 package projectcheck
 
 import (
-	"bytes"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
 	"path"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/cafecito-games/gdkit/internal/buildinfo"
+	"github.com/cafecito-games/gdkit/internal/configjson"
 	"github.com/cafecito-games/gdkit/internal/failure"
 	"github.com/cafecito-games/gdkit/internal/versiongate"
 )
@@ -73,13 +73,6 @@ func LoadConfig(root, name string) (Config, error) {
 	if err != nil {
 		return Config{}, failure.WrapPath(failure.ConfigRead, name, fmt.Errorf("read project config: %w", err))
 	}
-	// The floor check below unmarshals the file, which requires it to be
-	// exactly one JSON value; a decoder reads only the first value and never
-	// looks at what follows.
-	if !json.Valid(data) {
-		return Config{}, failure.WrapPath(failure.ConfigParse, name,
-			errors.New("parse project config: file must contain exactly one JSON value"))
-	}
 	// The floor is checked before anything else is rejected: a policy written
 	// for a newer gdkit carries both the floor and the syntax that needed it,
 	// so checking later would point the reader at a typo instead of at a
@@ -87,41 +80,25 @@ func LoadConfig(root, name string) (Config, error) {
 	if err := checkMinimumVersion(data, name); err != nil {
 		return Config{}, failure.WrapKey(failure.ConfigVersionFloor, name, "minimum_gdkit_version", err)
 	}
-	if key, unknown, err := checkStrictDocument(data); err != nil {
-		kind := failure.ConfigParse
-		if unknown {
-			kind = failure.ConfigUnknownKey
-		}
-		return Config{}, failure.WrapKey(kind, name, key, fmt.Errorf("parse project config: %w", err))
-	}
-	var config Config
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&config); err != nil {
-		if key, unknown := unknownField(err); unknown {
-			return Config{}, failure.WrapKey(failure.ConfigUnknownKey, name, key,
-				fmt.Errorf("parse project config: unknown key %q", key))
-		}
+	// A null would decode as though its key were absent, dropping the limit it
+	// was written for.
+	if err := configjson.RejectNull(data); err != nil {
 		return Config{}, failure.WrapPath(failure.ConfigParse, name, fmt.Errorf("parse project config: %w", err))
+	}
+	// Keys match exactly, so a limit written in another case is an unknown key
+	// rather than a second spelling of a real one.
+	var config Config
+	if err := configjson.Decode(data, &config, jsonv2.MatchCaseInsensitiveNames(false)); err != nil {
+		err = fmt.Errorf("parse project config: %w", err)
+		if key, unknown := configjson.UnknownKey(err); unknown {
+			return Config{}, failure.WrapKey(failure.ConfigUnknownKey, name, key, err)
+		}
+		return Config{}, failure.WrapPath(failure.ConfigParse, name, err)
 	}
 	if err := config.Validate(); err != nil {
 		return Config{}, failure.WrapPath(failure.ConfigInvalid, name, err)
 	}
 	return config, nil
-}
-
-// unknownField recognizes encoding/json's unknown-field error, which has no
-// type of its own.
-func unknownField(err error) (string, bool) {
-	rest, ok := strings.CutPrefix(err.Error(), "json: unknown field ")
-	if !ok {
-		return "", false
-	}
-	key, unquoteErr := strconv.Unquote(rest)
-	if unquoteErr != nil {
-		return rest, true
-	}
-	return key, true
 }
 
 // detectedVersion is the running binary's version, as a package variable so a
@@ -136,108 +113,6 @@ func checkMinimumVersion(data []byte, configPath string) error {
 		return nil
 	}
 	return versiongate.CheckFloor(configPath, document.MinimumGdkitVersion, detectedVersion())
-}
-
-// documentLevel is where in the policy document an object sits, which decides
-// the keys it may hold.
-type documentLevel int
-
-const (
-	levelRoot documentLevel = iota
-	levelPresets
-	levelPresetPolicy
-	levelFree
-)
-
-// schemaKeys are the exact key spellings each fixed-shape object accepts.
-var schemaKeys = map[documentLevel][]string{
-	levelRoot:         {"version", "minimum_gdkit_version", "required_paths", "severity", "presets"},
-	levelPresetPolicy: {"development_globs", "max_file_bytes", "max_total_bytes"},
-}
-
-// checkStrictDocument rejects what encoding/json accepts silently and a policy
-// must not contain: an object key written twice, where the decoder keeps the
-// last; a null, which decodes as though the key were absent; and a key in any
-// spelling but the schema's, because the decoder matches field names without
-// regard to case, so "MAX_FILE_BYTES" beside "max_file_bytes" would be two
-// distinct keys to a duplicate check and one field to the decoder. In each
-// case the policy enforced would not be the policy written. It returns the
-// JSON path of the offending key.
-func checkStrictDocument(data []byte) (string, bool, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	return strictValue(decoder, "", levelRoot)
-}
-
-// strictValue reports the offending location, whether the offense is an
-// unknown key, and the error.
-func strictValue(decoder *json.Decoder, location string, level documentLevel) (string, bool, error) {
-	token, err := decoder.Token()
-	if err != nil {
-		return location, false, err
-	}
-	switch token {
-	case nil:
-		return location, false, fmt.Errorf("%s must not be null", describeLocation(location))
-	case json.Delim('{'):
-		seen := map[string]struct{}{}
-		for decoder.More() {
-			keyToken, err := decoder.Token()
-			if err != nil {
-				return location, false, err
-			}
-			key, _ := keyToken.(string)
-			child := key
-			if location != "" {
-				child = location + "." + key
-			}
-			if _, duplicate := seen[key]; duplicate {
-				return child, false, fmt.Errorf("key %q appears more than once", child)
-			}
-			seen[key] = struct{}{}
-			next := levelFree
-			if allowed, fixed := schemaKeys[level]; fixed {
-				if !contains(allowed, key) {
-					return child, true, fmt.Errorf("unknown key %q", child)
-				}
-				if level == levelRoot && key == "presets" {
-					next = levelPresets
-				}
-			} else if level == levelPresets {
-				next = levelPresetPolicy
-			}
-			if failed, unknown, err := strictValue(decoder, child, next); err != nil {
-				return failed, unknown, err
-			}
-		}
-		_, err = decoder.Token()
-		return location, false, err
-	case json.Delim('['):
-		for index := 0; decoder.More(); index++ {
-			if failed, unknown, err := strictValue(decoder, fmt.Sprintf("%s[%d]", location, index), levelFree); err != nil {
-				return failed, unknown, err
-			}
-		}
-		_, err = decoder.Token()
-		return location, false, err
-	}
-	return location, false, nil
-}
-
-func contains(values []string, wanted string) bool {
-	for _, value := range values {
-		if value == wanted {
-			return true
-		}
-	}
-	return false
-}
-
-func describeLocation(location string) string {
-	if location == "" {
-		return "the document"
-	}
-	return fmt.Sprintf("key %q", location)
 }
 
 // compiledConfig holds everything validate compiles once.
